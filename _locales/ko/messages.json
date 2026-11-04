@@ -226,6 +226,14 @@
     "popup_log": {
         "message": "시간 기록"
     },
+    "popup_log_duration": {
+        "message": "$1 기록",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "popup_save": {
         "message": "저장"
     },

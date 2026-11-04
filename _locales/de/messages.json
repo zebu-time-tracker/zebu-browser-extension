@@ -226,6 +226,14 @@
     "popup_log": {
         "message": "Zeit erfassen"
     },
+    "popup_log_duration": {
+        "message": "$1 erfassen",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "popup_save": {
         "message": "Speichern"
     },

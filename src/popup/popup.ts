@@ -8,7 +8,7 @@
 // time" button (the sheet open over the day, for that issue). Vanilla DOM on
 // purpose — it starts instantly.
 import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '../dates';
-import { elapsedMinutes, formatDurationHuman, formatMinutes } from '../duration';
+import { elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration } from '../duration';
 import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutKeys } from '../entryForm';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { readIdlePrefill } from '../idle';
@@ -556,7 +556,10 @@ function entrySheet(): HTMLElement {
     // starts a timer, a value logs a finished block. A timer can only start today.
     const syncSubmit = () => {
         const logging = duration.value.trim() !== '' || date.value !== today();
-        submitLabel.textContent = editing ? t('popup_save') : logging ? t('popup_log') : t('popup_start');
+        // What the duration reads as goes on the button ("Log 1:03" for "1h3"),
+        // so a shorthand is confirmed before it is saved.
+        const typed = duration.value.trim() ? parseDuration(duration.value) : null;
+        submitLabel.textContent = editing ? t('popup_save') : typed !== null ? t('popup_log_duration', formatMinutes(typed)) : logging ? t('popup_log') : t('popup_start');
         submit.disabled = !projectId;
         notice.textContent = t('popup_switch_note', state.running?.project ?? '');
         notice.hidden = !(state.running && !editing && !logging);

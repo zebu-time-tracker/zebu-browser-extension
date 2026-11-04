@@ -226,6 +226,14 @@
     "popup_log": {
         "message": "時間を記録"
     },
+    "popup_log_duration": {
+        "message": "$1 を記録",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "popup_save": {
         "message": "保存"
     },

@@ -38,3 +38,37 @@ test('human totals step up through hours, days and weeks with the locale units',
     expect(formatDurationHuman(0, en)).toBe('0m');
     expect(formatDurationHuman(3 * 60 + 12, { hour: '時間', minute: '分', day: '日', week: '週' })).toBe('3時間 12分');
 });
+
+test('parseDuration takes a clock with either side missing', () => {
+    expect(parseDuration(':30')).toBe(30);
+    expect(parseDuration(':05')).toBe(5);
+    expect(parseDuration('2:')).toBe(120);
+    expect(parseDuration(':')).toBeNull();
+    expect(parseDuration('1:234')).toBeNull();
+});
+
+test('parseDuration takes hours and minutes with units', () => {
+    expect(parseDuration('1h')).toBe(60);
+    expect(parseDuration('1h3')).toBe(63);
+    expect(parseDuration('1h30')).toBe(90);
+    expect(parseDuration('1h 30m')).toBe(90);
+    expect(parseDuration('1.5h')).toBe(90);
+    expect(parseDuration('.5h')).toBe(30);
+    expect(parseDuration('2 hrs 5 mins')).toBe(125);
+    expect(parseDuration('1H30M')).toBe(90);
+});
+
+test('parseDuration takes minutes on their own', () => {
+    expect(parseDuration('30m')).toBe(30);
+    expect(parseDuration('30 min')).toBe(30);
+    expect(parseDuration('45 minutes')).toBe(45);
+});
+
+test('parseDuration still reads a bare number as hours, and refuses junk', () => {
+    expect(parseDuration('.5')).toBe(30);
+    expect(parseDuration('h')).toBeNull();
+    expect(parseDuration('1h30h')).toBeNull();
+    expect(parseDuration('30m1h')).toBeNull();
+    expect(parseDuration('-1')).toBeNull();
+    expect(parseDuration('1 30')).toBeNull();
+});

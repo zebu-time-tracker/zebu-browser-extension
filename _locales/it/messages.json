@@ -226,6 +226,14 @@
     "popup_log": {
         "message": "Registra tempo"
     },
+    "popup_log_duration": {
+        "message": "Registra $1",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "popup_save": {
         "message": "Salva"
     },

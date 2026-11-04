@@ -226,6 +226,14 @@
     "popup_log": {
         "message": "Log time"
     },
+    "popup_log_duration": {
+        "message": "Log $1",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
     "popup_save": {
         "message": "Save"
     },
