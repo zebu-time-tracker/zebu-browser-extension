@@ -703,7 +703,7 @@ function entrySheet(): HTMLElement {
         e.preventDefault();
         openInTab(projectsLink.href);
     });
-    const card = el('div', { class: 'sheet' }, [
+    const card = el('div', { class: 'sheet entry-fields' }, [
         el('div', { class: 'sheet-head' }, [el('p', { class: 'sheet-title', text: editing ? t('popup_edit_entry') : t('popup_new_entry') }), projectsLink]),
         picker.el,
         taskSelect,
