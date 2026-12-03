@@ -360,7 +360,7 @@ function entryRow(entry: Entry): HTMLElement {
     const project = projectOf(entry);
 
     const projectLine = el('span', { class: 'entry-project' });
-    if (project?.code) projectLine.append(el('span', { class: 'entry-code', text: project.code }));
+    if (project?.code) projectLine.append(el('span', { class: 'entry-code', text: `[${project.code}]` }));
     projectLine.append(entry.project ?? '');
     // "View project" as an open-in-browser icon at the end of the name
     // (board #445). It sits inside the clickable text, so it stops the click
@@ -387,8 +387,8 @@ function entryRow(entry: Entry): HTMLElement {
     drawStats();
 
     const text = el('div', { class: `entry-text${editable ? ' editable' : ''}`, ...(editable ? { title: t('popup_edit_entry') } : {}) }, [
-        project?.client ? el('span', { class: 'entry-client', text: project.client }) : '',
         projectLine,
+        project?.client ? el('span', { class: 'entry-client', text: project.client }) : '',
         el('span', { class: 'entry-sub', text: [entry.task, entry.notes].filter(Boolean).join(' — ') || ' ' }),
         stats,
     ]);

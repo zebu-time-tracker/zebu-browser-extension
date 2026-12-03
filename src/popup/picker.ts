@@ -38,7 +38,13 @@ export function projectPicker(opts: PickerOptions): Picker {
     let active = 0;
     let rows: ProjectOption[] = [];
 
-    const label = (p: ProjectOption) => `${p.code ? `${p.code}: ` : ''}${p.name}${p.client ? ` (${p.client})` : ''}`;
+    const label = (p: ProjectOption) => `${p.code ? `[${p.code}] ` : ''}${p.name}${p.client ? ` (${p.client})` : ''}`;
+    const projectContent = (p: ProjectOption) => {
+        const heading = el('span', { class: 'picker-project-heading' });
+        if (p.code) heading.append(el('span', { class: 'picker-code', text: `[${p.code}]` }));
+        heading.append(el('span', { class: 'picker-title', text: p.name }));
+        return el('span', { class: 'picker-project' }, [heading, p.client ? el('span', { class: 'picker-client', text: p.client }) : '']);
+    };
     const selected = () => opts.projects.find((p) => p.id === value) ?? null;
 
     const choose = (p: ProjectOption) => {
@@ -59,9 +65,7 @@ export function projectPicker(opts: PickerOptions): Picker {
         const s = selected();
         const button = el('button', { type: 'button', class: `picker-button${s ? '' : ' placeholder'}` });
         if (s) {
-            if (s.code) button.append(el('span', { class: 'picker-code', text: `${s.code}:` }));
-            button.append(el('span', { class: 'picker-title', text: s.name }));
-            if (s.client) button.append(el('span', { class: 'picker-client', text: `(${s.client})` }));
+            button.append(projectContent(s));
         } else {
             button.textContent = t('popup_select_project');
         }
@@ -88,8 +92,7 @@ export function projectPicker(opts: PickerOptions): Picker {
                 'aria-selected': String(p.id === value),
                 title: label(p),
             });
-            if (p.code) button.append(el('span', { class: 'picker-code', text: `${p.code}:` }));
-            button.append(el('span', { class: 'picker-title', text: p.name }));
+            button.append(projectContent(p));
             if (badge) button.append(el('span', { class: 'pill', text: badge }));
             // mousedown, not click: the search box must not lose focus (and close the list) first
             button.addEventListener('mousedown', (e) => {

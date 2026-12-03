@@ -1347,3 +1347,8 @@ textarea:focus {
     margin: 6px 0 0;
     text-align: center;
 }
+
+/* Project identity uses two lines in both the picker and its selected value. */
+.picker-project { display: flex; flex: 1; flex-direction: column; min-width: 0; gap: 2px; }
+.picker-project-heading { display: flex; min-width: 0; gap: 5px; }
+.picker-project .picker-client { flex: none; min-width: 0; font-size: 11px; line-height: 1.3; }
