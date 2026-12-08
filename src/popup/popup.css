@@ -1367,3 +1367,29 @@ textarea:focus {
     box-sizing: border-box;
     flex-shrink: 0;
 }
+
+/* Long names (issue 531): two lines at most, then "…", instead of one line cut
+   short, where names that share a start ("DevOps Development - Overtime …")
+   would read the same. Hovering a cut one shows it whole (fullTitle in dom.ts). */
+.clamp-2 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.entry-project { white-space: normal; overflow: visible; }
+/* The code and name flow as one wrapped line ("[LUM-DDE-2026-1-SS] DevOps … -
+   2026"): whole in the open list, two lines at most in the closed field, which
+   grows past 52px only for a name that needs it. */
+.picker-project-heading { display: block; overflow-wrap: anywhere; }
+.picker-project-heading .picker-code { margin-right: 5px; }
+.picker-project-heading .picker-title { white-space: normal; overflow: visible; }
+.picker-button .picker-project-heading {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+}
+.entry-fields .picker > .picker-button { height: auto; min-height: 52px; }

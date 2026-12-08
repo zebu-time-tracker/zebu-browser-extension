@@ -22,7 +22,7 @@ import { composeNotes, entryMatchesIssue, suggest } from '../suggest';
 import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectStats, type Settings, type State, type WeekSheet } from '../types';
 import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
-import { el, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
+import { el, fullTitle, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
 import { projectPicker } from './picker';
 
@@ -285,7 +285,7 @@ function resumeText(l: LastTimer): HTMLElement {
     const work = resumeWork(l);
     return el('span', { class: 'entry-text resume-text' }, [
         client ? el('span', { class: 'entry-client', text: client }) : '',
-        el('span', { class: 'entry-project', text: work, title: work }),
+        fullTitle(el('span', { class: 'entry-project clamp-2', text: work }), work),
     ]);
 }
 
@@ -321,8 +321,8 @@ function runningElsewhere(): HTMLElement | '' {
         el('span', { class: 're-divider' }),
         el('span', { class: 're-entry' }, [
             el('span', { class: 're-text' }, [
-                el('span', { class: 're-project', text: r.project ?? '' }),
-                el('span', { class: 're-sub', text: [r.task, r.notes].filter(Boolean).join(' — ') || ' ' }),
+                fullTitle(el('span', { class: 're-project clamp-2', text: r.project ?? '' }), r.project ?? ''),
+                fullTitle(el('span', { class: 're-sub clamp-2', text: [r.task, r.notes].filter(Boolean).join(' — ') || ' ' }), [r.task, r.notes].filter(Boolean).join(' — ')),
             ]),
             time,
         ]),
@@ -360,12 +360,15 @@ function entryRow(entry: Entry): HTMLElement {
     const project = projectOf(entry);
 
     const projectLine = el('span', { class: 'entry-project' });
-    if (project?.code) projectLine.append(el('span', { class: 'entry-code', text: `[${project.code}]` }));
-    projectLine.append(entry.project ?? '');
+    // the name takes two lines at most, then "…"; hovering a cut one shows it whole (issue 531)
+    const projectName = fullTitle(el('span', { class: 'entry-project-name clamp-2' }), `${project?.code ? `[${project.code}] ` : ''}${entry.project ?? ''}`);
+    projectLine.append(projectName);
+    if (project?.code) projectName.append(el('span', { class: 'entry-code', text: `[${project.code}]` }));
+    projectName.append(entry.project ?? '');
     // "View project" as an open-in-browser icon at the end of the name
     // (board #445). It sits inside the clickable text, so it stops the click
     // reaching the edit sheet.
-    if (entry.project_id) projectLine.append(openProjectIcon(entry.project_id));
+    if (entry.project_id) projectName.append(openProjectIcon(entry.project_id));
     // agentic work: what the Claude Code hook measured on this timer
     if (entry.agent_waiting || (entry.waiting_minutes ?? 0) > 0) {
         const label = entry.agent_waiting && !(entry.waiting_minutes ?? 0) ? t('popup_waiting_now') : `⏳ ${t('popup_waiting', String(entry.waiting_minutes ?? 0))}${entry.agent_waiting ? ' …' : ''}`;
@@ -389,7 +392,7 @@ function entryRow(entry: Entry): HTMLElement {
     const text = el('div', { class: `entry-text${editable ? ' editable' : ''}`, ...(editable ? { title: t('popup_edit_entry') } : {}) }, [
         projectLine,
         project?.client ? el('span', { class: 'entry-client', text: project.client }) : '',
-        el('span', { class: 'entry-sub', text: [entry.task, entry.notes].filter(Boolean).join(' — ') || ' ' }),
+        fullTitle(el('span', { class: 'entry-sub clamp-2', text: [entry.task, entry.notes].filter(Boolean).join(' — ') || ' ' }), [entry.task, entry.notes].filter(Boolean).join(' — ')),
         stats,
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
@@ -587,6 +590,12 @@ function entrySheet(): HTMLElement {
         syncPreset();
     });
 
+    // a closed select cuts a long task short; its full name is the tooltip (issue 531)
+    const syncTaskTitle = () => {
+        const name = taskSelect.selectedOptions[0]?.textContent ?? '';
+        if (taskSelect.value && name) taskSelect.title = name;
+        else taskSelect.removeAttribute('title');
+    };
     const renderTasks = () => {
         taskSelect.replaceChildren(el('option', { value: '', text: t('popup_task_none') }));
         const tasks = projectFor(projectId)?.tasks ?? [];
@@ -594,11 +603,13 @@ function entrySheet(): HTMLElement {
         taskSelect.value = taskId;
         if (taskSelect.value !== taskId) taskId = '';
         taskSelect.disabled = !projectId || tasks.length === 0;
+        syncTaskTitle();
         syncPreset();
         syncSubmit();
     };
     taskSelect.addEventListener('change', () => {
         taskId = taskSelect.value;
+        syncTaskTitle();
         syncPreset();
     });
 
