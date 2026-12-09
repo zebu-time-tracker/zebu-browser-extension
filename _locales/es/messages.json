@@ -227,7 +227,7 @@
         "message": "Motivo del cambio"
     },
     "popup_reason_required": {
-        "message": "Indica el motivo de este cambio."
+        "message": "Este espacio de trabajo usa el control de tiempo estricto para auditorías. Indica el motivo de este cambio."
     },
     "popup_reason_delete": {
         "message": "Indica el motivo. Zebu guarda el motivo en el historial."

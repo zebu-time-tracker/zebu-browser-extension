@@ -227,7 +227,7 @@
         "message": "更改原因"
     },
     "popup_reason_required": {
-        "message": "请填写这次更改的原因。"
+        "message": "此工作区为审计启用了严格工时管理。请填写这次更改的原因。"
     },
     "popup_reason_delete": {
         "message": "请填写原因。Zebu 会把原因保存在历史中。"

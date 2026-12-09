@@ -227,7 +227,7 @@
         "message": "Reason for the change"
     },
     "popup_reason_required": {
-        "message": "Give a reason for this change."
+        "message": "This workspace uses strict timekeeping for audits. Enter a reason for this change."
     },
     "popup_reason_delete": {
         "message": "Give a reason. Zebu keeps the reason in the history."

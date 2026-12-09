@@ -227,7 +227,7 @@
         "message": "Raison de la modification"
     },
     "popup_reason_required": {
-        "message": "Indiquez la raison de cette modification."
+        "message": "Cet espace de travail utilise le suivi du temps strict pour les audits. Indiquez la raison de cette modification."
     },
     "popup_reason_delete": {
         "message": "Indiquez une raison. Zebu conserve la raison dans l'historique."
