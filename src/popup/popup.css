@@ -825,6 +825,12 @@ textarea:focus {
     overflow-y: auto;
     line-height: 1.4;
 }
+.sheet-reason {
+    min-height: 40px;
+}
+.sheet-reason[hidden] {
+    display: none;
+}
 .sheet .notice {
     font-size: 11px;
 }

@@ -9,7 +9,7 @@
 // purpose — it starts instantly.
 import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '../dates';
 import { elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration } from '../duration';
-import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutKeys } from '../entryForm';
+import { durationToSave, editNeedsReason, isApplePlatform, isSaveShortcut, saveShortcutKeys } from '../entryForm';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { readIdlePrefill } from '../idle';
 import { lastTimerFor, lastTimerIsOnlyEntry, resumeLabelKey, resumeWork, type LastTimer } from '../lastTimer';
@@ -217,7 +217,8 @@ const projectOf = (entry: Entry) => state.projects.find((p) => p.id === entry.pr
 
 const statsFor = (entry: Entry): ProjectStats | null => {
     const stats = sheet.projectStats?.[entry.project_id];
-    if (!stats) return null;
+    // a member without access to the money figures gets the total alone: no line then
+    if (!stats || typeof stats.uninvoiced_minutes !== 'number') return null;
     const r = state.running;
     const extra = runningExtra();
     if (!r || r.project_id !== entry.project_id || !extra) return stats;
@@ -383,7 +384,7 @@ function entryRow(entry: Entry): HTMLElement {
         stats.hidden = !s;
         if (!s) return;
         stats.append(el('span', { class: 'entry-stats-dim', text: `${t('entry_uninvoiced')}: ${formatHoursShort(s.uninvoiced_minutes, chrome.i18n.getUILanguage())}` }));
-        if (s.budget_pct !== null) {
+        if (s.budget_pct != null) {
             stats.append(el('span', { class: 'entry-stats-dim', text: ' · ' }), el('span', { class: `budget-pill ${budgetLevel(s.budget_pct)}`, text: `${t('entry_budget')}: ${s.budget_pct}%` }));
         }
     };
@@ -555,6 +556,28 @@ function entrySheet(): HTMLElement {
     };
     notes.addEventListener('input', autosize);
 
+    // Strict timekeeping: why the time is corrected (the web app's
+    // docs/strict-timekeeping.md). The server names the entries
+    // (`reason_required`) and has the last word: a refusal on `reason` shows
+    // the field too. Notes alone never ask.
+    const reason = el('textarea', { rows: '2', maxlength: '500', class: 'sheet-notes sheet-reason', placeholder: t('popup_reason'), 'aria-label': t('popup_reason') });
+    reason.hidden = true;
+    reason.addEventListener('input', () => {
+        error.textContent = '';
+    });
+    const opened = { projectId, taskId, date: date.value, duration: openedDuration };
+    let reasonForced = false; // the server refused for want of a reason
+    let deleteAsking = false; // Delete was pressed and waits for its reason
+    const saveNeedsReason = () => !!editing && (reasonForced || editNeedsReason(!!editing.reason_required, opened, { projectId, taskId, date: date.value, duration: duration.value }));
+    const syncReason = () => {
+        reason.hidden = !(saveNeedsReason() || deleteAsking);
+    };
+    const askReason = (message: string) => {
+        syncReason();
+        error.textContent = message;
+        reason.focus();
+    };
+
     // What the button does follows the duration, the desktop's rule: empty
     // starts a timer, a value logs a finished block. A timer can only start today.
     const syncSubmit = () => {
@@ -567,6 +590,7 @@ function entrySheet(): HTMLElement {
         notice.textContent = t('popup_switch_note', state.running?.project ?? '');
         notice.hidden = !(state.running && !editing && !logging);
         todayButton.disabled = date.value === today();
+        syncReason();
     };
     duration.addEventListener('input', syncSubmit);
     date.addEventListener('change', syncSubmit);
@@ -611,6 +635,7 @@ function entrySheet(): HTMLElement {
         taskId = taskSelect.value;
         syncTaskTitle();
         syncPreset();
+        syncReason();
     });
 
     const picker = projectPicker({
@@ -647,6 +672,11 @@ function entrySheet(): HTMLElement {
             error.textContent = t('popup_error_duration');
             return;
         }
+        const why = reason.value.trim();
+        if (saveNeedsReason() && !why) {
+            askReason(t('popup_reason_required'));
+            return;
+        }
         const { minutes } = checked;
         const taskIdOrNull = taskId || null;
         submit.disabled = true;
@@ -654,7 +684,7 @@ function entrySheet(): HTMLElement {
         try {
             let entry: Entry | null;
             if (editing) {
-                entry = await call<Entry>({ type: 'entry:update', id: editing.id, projectId, taskId: taskIdOrNull, notes: notes.value, date: date.value, minutes });
+                entry = await call<Entry>({ type: 'entry:update', id: editing.id, projectId, taskId: taskIdOrNull, notes: notes.value, date: date.value, minutes, ...(why ? { reason: why } : {}) });
             } else if (minutes !== null) {
                 entry = await call<Entry>({ type: 'entry:add', issue: from, projectId, taskId: taskIdOrNull, date: date.value, minutes, notes: notes.value });
             } else {
@@ -680,9 +710,12 @@ function entrySheet(): HTMLElement {
             render();
             if (moved && entry) document.querySelector(`[data-entry="${entry.id}"]`)?.scrollIntoView({ block: 'nearest' });
         } catch (e) {
+            // our copy of the entry did not say a reason was needed: ask now
+            if (e instanceof CallError && e.asksReason) reasonForced = true;
             error.textContent = errorText(e);
             submit.disabled = false;
             syncSubmit();
+            if (reasonForced && !reason.value.trim()) reason.focus();
         }
     });
 
@@ -693,12 +726,32 @@ function entrySheet(): HTMLElement {
         // Two clicks and no dialog: the first only asks.
         let armed = false;
         remove.addEventListener('click', () => {
-            if (!armed) {
+            const why = reason.value.trim();
+            const needsReason = (!!editing?.reason_required || reasonForced) && !why;
+            if (!armed || needsReason) {
                 armed = true;
                 remove.textContent = t('popup_delete_confirm');
+                // strict timekeeping: the confirming press comes with the reason
+                if (needsReason) {
+                    deleteAsking = true;
+                    askReason(t('popup_reason_delete'));
+                }
                 return;
             }
-            void act(() => call({ type: 'entry:delete', id }), error, remove);
+            void act(
+                () =>
+                    call({ type: 'entry:delete', id, ...(why ? { reason: why } : {}) }).catch((e) => {
+                        if (e instanceof CallError && e.asksReason) {
+                            reasonForced = true;
+                            deleteAsking = true;
+                            syncReason();
+                            if (!reason.value.trim()) reason.focus();
+                        }
+                        throw e;
+                    }),
+                error,
+                remove,
+            );
         });
         actions.append(remove);
     }
@@ -721,6 +774,7 @@ function entrySheet(): HTMLElement {
         presetButton,
         el('div', { class: 'sheet-row' }, [date, todayButton, editing?.timer_started_at ? el('span', { class: 'sheet-dot', title: t('popup_timer_running') }) : '', duration]),
         notes,
+        reason,
         notice,
         error,
         actions,
