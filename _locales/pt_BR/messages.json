@@ -227,7 +227,7 @@
         "message": "Motivo da alteração"
     },
     "popup_reason_required": {
-        "message": "Este workspace usa o controlo de tempo rigoroso para auditorias. Indique o motivo desta alteração."
+        "message": "Este workspace usa o controlo de tempo rigoroso. Indique o motivo da alteração, por favor."
     },
     "popup_reason_delete": {
         "message": "Indique um motivo. O Zebu guarda o motivo no histórico."

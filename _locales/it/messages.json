@@ -227,7 +227,7 @@
         "message": "Motivo della modifica"
     },
     "popup_reason_required": {
-        "message": "Questo workspace usa la rilevazione rigorosa del tempo per le verifiche. Indica il motivo di questa modifica."
+        "message": "Questo workspace usa la rilevazione rigorosa del tempo. Indica il motivo della modifica, per favore."
     },
     "popup_reason_delete": {
         "message": "Indica un motivo. Zebu conserva il motivo nella cronologia."

@@ -26,7 +26,7 @@ describe('what a failed call says', () => {
     });
 
     test('the server asking for the reason of a correction speaks for itself (strict timekeeping)', () => {
-        expect(errorText(new CallError('This workspace uses strict timekeeping for audits. Enter a reason for this change.', 422, true))).toBe('This workspace uses strict timekeeping for audits. Enter a reason for this change.');
+        expect(errorText(new CallError('This workspace uses strict timekeeping. Please enter a reason for the change.', 422, true))).toBe('This workspace uses strict timekeeping. Please enter a reason for the change.');
         // any other 422 is still a fault
         expect(errorText(new CallError('The date is invalid.', 422))).toBe('popup_error_generic(The date is invalid.)');
     });

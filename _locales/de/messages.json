@@ -227,7 +227,7 @@
         "message": "Grund für die Änderung"
     },
     "popup_reason_required": {
-        "message": "Dieser Workspace nutzt die strenge Zeiterfassung für Prüfungen. Gib einen Grund für diese Änderung an."
+        "message": "Dieser Workspace nutzt die strenge Zeiterfassung. Bitte gib einen Grund für die Änderung an."
     },
     "popup_reason_delete": {
         "message": "Gib einen Grund an. Zebu speichert den Grund im Verlauf."

@@ -227,7 +227,7 @@
         "message": "Reden voor de wijziging"
     },
     "popup_reason_required": {
-        "message": "Deze werkruimte gebruikt strikte tijdregistratie voor audits. Geef een reden voor deze wijziging."
+        "message": "Deze werkruimte gebruikt strikte tijdregistratie. Geef een reden voor de wijziging."
     },
     "popup_reason_delete": {
         "message": "Geef een reden. Zebu bewaart de reden in de geschiedenis."

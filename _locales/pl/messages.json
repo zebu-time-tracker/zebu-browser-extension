@@ -227,7 +227,7 @@
         "message": "Powód zmiany"
     },
     "popup_reason_required": {
-        "message": "Ta przestrzeń używa ścisłej ewidencji czasu na potrzeby audytów. Podaj powód tej zmiany."
+        "message": "Ta przestrzeń używa ścisłej ewidencji czasu. Podaj powód zmiany."
     },
     "popup_reason_delete": {
         "message": "Podaj powód. Zebu zapisuje powód w historii."
