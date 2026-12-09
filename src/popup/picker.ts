@@ -66,6 +66,8 @@ export function projectPicker(opts: PickerOptions): Picker {
         const button = el('button', { type: 'button', class: `picker-button${s ? '' : ' placeholder'}` });
         if (s) {
             button.append(projectContent(s));
+            // the field cuts a long name short; its whole label is the tooltip (issue 531)
+            button.title = label(s);
         } else {
             button.textContent = t('popup_select_project');
         }
