@@ -25,6 +25,12 @@ describe('what a failed call says', () => {
         expect(errorText(new CallError('unreachable', 0))).toBe('popup_error_unreachable');
     });
 
+    test('the server asking for the reason of a correction speaks for itself (strict timekeeping)', () => {
+        expect(errorText(new CallError('This workspace uses strict timekeeping. Please enter a reason for the change.', 422, true))).toBe('This workspace uses strict timekeeping. Please enter a reason for the change.');
+        // any other 422 is still a fault
+        expect(errorText(new CallError('The date is invalid.', 422))).toBe('popup_error_generic(The date is invalid.)');
+    });
+
     test('anything else is wrapped, so it reads as a fault rather than an answer', () => {
         expect(errorText(new CallError('boom', 500))).toBe('popup_error_generic(boom)');
         expect(errorText(new Error('boom'))).toBe('popup_error_generic(boom)');

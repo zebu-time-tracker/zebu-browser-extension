@@ -63,6 +63,11 @@ export class ApiError extends Error {
          * straight back".
          */
         public retryAfter: number | null = null,
+        /**
+         * Strict timekeeping: the server refused a correction because it
+         * came without a reason (a 422 on the `reason` field).
+         */
+        public asksReason = false,
     ) {
         super(message);
     }
@@ -99,7 +104,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     if (!response.ok) {
         const data = await response.json().catch(() => null);
-        throw new ApiError(data?.message ?? `request failed (${response.status})`, response.status);
+        const asksReason = response.status === 422 && Array.isArray(data?.errors?.reason) && data.errors.reason.length > 0;
+        throw new ApiError(data?.message ?? `request failed (${response.status})`, response.status, null, asksReason);
     }
     if (response.status === 204) return undefined as T;
     return response.json() as Promise<T>;
@@ -162,7 +168,8 @@ export const api = {
     // server refuses edits to locked entries and approved weeks.
     addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }) =>
         request<{ entry: Entry }>('POST', '/time', payload),
-    updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number }) =>
+    updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number; reason?: string }) =>
         request<{ entry: Entry }>('PUT', `/time/${id}`, payload),
-    deleteEntry: (id: string) => request<{ ok: boolean }>('DELETE', `/time/${id}`),
+    /** `reason`: why the time is deleted, where the workspace asks (strict timekeeping). */
+    deleteEntry: (id: string, reason?: string) => request<{ ok: boolean }>('DELETE', `/time/${id}`, reason ? { reason } : undefined),
 };

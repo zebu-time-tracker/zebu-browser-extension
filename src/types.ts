@@ -46,6 +46,12 @@ export interface Entry {
     locked: boolean;
     timer_started_at: string | null;
     /**
+     * Strict timekeeping: a change to this entry's project, task, date or
+     * duration, or deleting it, must come with a reason. The server decides
+     * (its docs/strict-timekeeping.md); absent on a workspace without it.
+     */
+    reason_required?: boolean;
+    /**
      * When the row was last touched — started, stopped, created or edited.
      * Optional: workspaces older than board #49 do not send it.
      */
@@ -172,8 +178,8 @@ export type Message =
     | { type: 'sheet:get'; date: string }
     | { type: 'timer:resume'; entryId: string; projectId: string }
     | { type: 'entry:add'; issue: Issue | null; projectId: string; taskId: string | null; date: string; minutes: number; notes: string }
-    | { type: 'entry:update'; id: string; projectId: string; taskId: string | null; notes: string; date: string; minutes: number | null }
-    | { type: 'entry:delete'; id: string }
+    | { type: 'entry:update'; id: string; projectId: string; taskId: string | null; notes: string; date: string; minutes: number | null; reason?: string }
+    | { type: 'entry:delete'; id: string; reason?: string }
     // the last timer, resumed (board #268)
     | { type: 'timer:resume-last' }
     // the summary view (board #269)

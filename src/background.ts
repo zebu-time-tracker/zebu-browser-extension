@@ -463,12 +463,14 @@ chrome.runtime.onMessage.addListener(
             date: message.date,
             // null means the duration was not touched: leave a running clock alone
             ...(message.minutes === null ? {} : { minutes: message.minutes }),
+            // strict timekeeping: why the time is corrected
+            ...(message.reason ? { reason: message.reason } : {}),
           });
           await changed();
           return entry;
         }
         case "entry:delete": {
-          await api.deleteEntry(message.id);
+          await api.deleteEntry(message.id, message.reason);
           return changed();
         }
       }
@@ -479,6 +481,7 @@ chrome.runtime.onMessage.addListener(
           ok: false,
           error: error instanceof Error ? error.message : String(error),
           status: (error as ApiError)?.status,
+          asksReason: error instanceof ApiError && error.asksReason,
         }),
     );
     return true; // async response

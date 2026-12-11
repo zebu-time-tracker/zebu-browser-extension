@@ -223,6 +223,15 @@
     "popup_error_duration": {
         "message": "1:30, 1.5 또는 90m 같은 형식으로 입력하세요."
     },
+    "popup_reason": {
+        "message": "변경 사유"
+    },
+    "popup_reason_required": {
+        "message": "이 워크스페이스는 엄격한 시간 관리를 사용합니다. 변경 사유를 입력해 주세요."
+    },
+    "popup_reason_delete": {
+        "message": "사유를 입력하세요. Zebu가 사유를 기록에 보관합니다."
+    },
     "popup_log": {
         "message": "시간 기록"
     },
