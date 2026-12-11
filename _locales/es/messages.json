@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "Volver a los temporizadores"
+    },
+    "popup_connecting_title": {
+        "message": "Iniciando sesión en $1…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Aprueba la solicitud en la pestaña de Zebu. Tus temporizadores aparecerán aquí cuando termines."
+    },
+    "popup_connecting_show": {
+        "message": "Ir a la pestaña de Zebu"
+    },
+    "popup_connecting_restart": {
+        "message": "Empezar de nuevo"
     }
 }

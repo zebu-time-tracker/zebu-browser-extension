@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "Zurück zu den Timern"
+    },
+    "popup_connecting_title": {
+        "message": "Anmeldung bei $1…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Bestätige die Anfrage im Zebu-Tab. Danach erscheinen hier deine Timer."
+    },
+    "popup_connecting_show": {
+        "message": "Zum Zebu-Tab"
+    },
+    "popup_connecting_restart": {
+        "message": "Neu beginnen"
     }
 }

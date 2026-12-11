@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "Wróć do stoperów"
+    },
+    "popup_connecting_title": {
+        "message": "Logowanie do $1…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Zatwierdź prośbę na karcie Zebu. Po zakończeniu Twoje timery pojawią się tutaj."
+    },
+    "popup_connecting_show": {
+        "message": "Przejdź do karty Zebu"
+    },
+    "popup_connecting_restart": {
+        "message": "Zacznij od nowa"
     }
 }

@@ -63,3 +63,33 @@ export async function getPendingIssue(): Promise<Issue | null> {
     const { pendingIssue } = await chrome.storage.session.get('pendingIssue');
     return pendingIssue ?? null;
 }
+
+/**
+ * A sign-in waiting for approval. The device flow runs on the options page
+ * (it has to stay open while you approve in Zebu), so the popup reads this to
+ * show "waiting" instead of the workspace field again. Kept in `session` and
+ * bounded by `until`, so a closed options tab cannot leave it stuck.
+ */
+export interface Connecting {
+    workspace: string;
+    until: number;
+    /** The Zebu tab that asks for approval, once it is open. */
+    tabId?: number;
+}
+
+export function connectingFrom(raw: unknown, now: number): Connecting | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const c = raw as Partial<Connecting>;
+    if (typeof c.workspace !== 'string' || !c.workspace || typeof c.until !== 'number' || c.until <= now) return null;
+    return { workspace: c.workspace, until: c.until, ...(typeof c.tabId === 'number' ? { tabId: c.tabId } : {}) };
+}
+
+export async function getConnecting(): Promise<Connecting | null> {
+    const { connecting } = await chrome.storage.session.get('connecting');
+    return connectingFrom(connecting, Date.now());
+}
+
+export async function setConnecting(connecting: Connecting | null): Promise<void> {
+    if (connecting) await chrome.storage.session.set({ connecting });
+    else await chrome.storage.session.remove('connecting');
+}

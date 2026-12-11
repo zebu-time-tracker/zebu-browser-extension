@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "Back to timers"
+    },
+    "popup_connecting_title": {
+        "message": "Signing in to $1…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Approve the request in the Zebu tab. Your timers show here when you are done."
+    },
+    "popup_connecting_show": {
+        "message": "Go to the Zebu tab"
+    },
+    "popup_connecting_restart": {
+        "message": "Start again"
     }
 }

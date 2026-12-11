@@ -17,7 +17,7 @@ import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
 import { pageIssue, withSelection } from '../page';
 import { defaultPresetName, filterPresets, hasPreset, presetRows, presetsFor, removePreset, renamePreset, savePreset, type Preset, type PresetRow } from '../presets';
-import { getLastTimer, getMappings, getPresets, getSettings, savePresets, saveSettings } from '../storage';
+import { getConnecting, getLastTimer, getMappings, getPresets, getSettings, savePresets, saveSettings, setConnecting, type Connecting } from '../storage';
 import { composeNotes, entryMatchesIssue, suggest } from '../suggest';
 import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectStats, type Settings, type State, type WeekSheet } from '../types';
 import { weekDays } from '../week';
@@ -46,6 +46,8 @@ let view: 'main' | 'insights' = 'main';
 let selectedDate = toDateString(new Date());
 let sheet: WeekSheet = { entries: [], weekStart: '', weekLocked: false, projectStats: {} };
 let errorMessage = '';
+/** A sign-in started on the options page and still waiting for approval. */
+let connecting: Connecting | null = null;
 let formOpen = false;
 let editing: Entry | null = null;
 // the row's time was clicked: the sheet opens with the duration selected (board #520)
@@ -945,9 +947,50 @@ function settingsPopout(): HTMLElement {
 
 // ---- screens -------------------------------------------------------------------
 
+/** While a sign-in waits for approval in Zebu: say so, instead of asking for the workspace again. */
+function renderConnecting(pending: Connecting): void {
+    destroyInsights();
+    const host = (() => {
+        try {
+            return new URL(pending.workspace).host;
+        } catch {
+            return pending.workspace;
+        }
+    })();
+    const show = el('button', { type: 'button', class: 'btn-primary', text: t('popup_connecting_show') });
+    show.addEventListener('click', async () => {
+        // the approval tab if it is still open, else the options page that runs the sign-in
+        try {
+            if (pending.tabId === undefined) throw new Error('no tab');
+            const tab = await chrome.tabs.update(pending.tabId, { active: true });
+            if (tab?.windowId !== undefined) await chrome.windows.update(tab.windowId, { focused: true });
+        } catch {
+            await chrome.runtime.openOptionsPage();
+        }
+        window.close();
+    });
+    const restart = el('button', { type: 'button', class: 'link', text: t('popup_connecting_restart') });
+    restart.addEventListener('click', async () => {
+        connecting = null;
+        await setConnecting(null);
+        render();
+    });
+    app.replaceChildren(
+        el('div', { class: 'connect' }, [
+            el('div', { class: 'connect-logo', text: 'Zebu' }),
+            el('div', { class: 'connect-spinner', 'aria-hidden': 'true' }),
+            el('p', { class: 'connect-title', role: 'status', text: t('popup_connecting_title', host) }),
+            el('p', { class: 'hint', text: t('popup_connecting_hint') }),
+            show,
+            restart,
+        ]),
+    );
+}
+
 /** The desktop's connect screen: the workspace's name before .zebu.work. The device flow itself runs on the options page, which stays open while you approve. */
 function renderConnect(): void {
     destroyInsights();
+    if (connecting) return renderConnecting(connecting);
     const input = el('input', { type: 'text', autocapitalize: 'none', autocorrect: 'off', autocomplete: 'off', spellcheck: 'false', placeholder: t('options_workspace_placeholder') });
     input.value = settings.workspace ? workspaceName(settings.workspace) : '';
     const error = el('p', { class: 'error status', text: errorMessage });
@@ -1103,8 +1146,22 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('focus', () => void catchUpToday());
 
+// The sign-in finishes on the options page: follow it here, so an open popup
+// moves from "waiting" to the timers (or back to the field) by itself.
+chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'session' && 'connecting' in changes) {
+        void getConnecting().then(async (next) => {
+            connecting = next;
+            settings = await getSettings();
+            if (!next) await reload().catch(() => undefined);
+            render();
+        });
+    }
+});
+
 (async () => {
     settings = await getSettings();
+    connecting = await getConnecting().catch(() => null);
     applyTheme();
     try {
         state = await call<State>({ type: 'state:get' });
