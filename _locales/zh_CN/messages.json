@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "返回计时器"
+    },
+    "popup_connecting_title": {
+        "message": "正在登录 $1…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "请在 Zebu 标签页中批准请求。完成后，你的计时器会显示在这里。"
+    },
+    "popup_connecting_show": {
+        "message": "前往 Zebu 标签页"
+    },
+    "popup_connecting_restart": {
+        "message": "重新开始"
     }
 }

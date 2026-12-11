@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "타이머로 돌아가기"
+    },
+    "popup_connecting_title": {
+        "message": "$1에 로그인하는 중…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Zebu 탭에서 요청을 승인하세요. 완료되면 여기에 타이머가 표시됩니다."
+    },
+    "popup_connecting_show": {
+        "message": "Zebu 탭으로 이동"
+    },
+    "popup_connecting_restart": {
+        "message": "다시 시작"
     }
 }

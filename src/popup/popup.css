@@ -242,6 +242,33 @@ textarea:focus {
 .connect .status {
     margin: 0;
 }
+.connect-title {
+    margin: 0;
+    font-size: 14px;
+    font-weight: 600;
+}
+.connect .hint {
+    margin: 0;
+    max-width: 320px;
+}
+.connect-spinner {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: connect-spin 0.9s linear infinite;
+}
+@keyframes connect-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .connect-spinner {
+        animation-duration: 3s;
+    }
+}
 
 /* ---- layout ---- */
 .main {

@@ -3,7 +3,7 @@
 // add self-hosted trackers, forget learned suggestions.
 import { api, ApiError } from '../api';
 import { t } from '../messaging';
-import { getSettings, saveMappings, saveSettings } from '../storage';
+import { getSettings, saveMappings, saveSettings, setConnecting } from '../storage';
 import { ADAPTERS } from '../content/adapters';
 import { readBroadcast } from '../live';
 import { hasIdle, hostPermissionIsOptional, shortcutsPage } from '../platform';
@@ -74,12 +74,16 @@ function workspaceCard(settings: Settings): HTMLElement {
 
         button.disabled = true;
         status.className = 'status';
+        // the popup shows "waiting" while this runs, not the workspace field again
+        await setConnecting({ workspace, until: Date.now() + 60_000 });
         try {
             const started = await api.deviceStart(workspace);
             status.textContent = t('options_connecting');
-            await chrome.tabs.create({ url: started.verification_url });
-
             const deadline = Date.now() + started.expires_in * 1000;
+            await setConnecting({ workspace, until: deadline });
+            const tab = await chrome.tabs.create({ url: started.verification_url });
+            if (typeof tab?.id === 'number') await setConnecting({ workspace, until: deadline, tabId: tab.id });
+
             while (Date.now() < deadline) {
                 await sleep(Math.max(2, started.interval) * 1000);
                 const { status: code, data } = await api.devicePoll(workspace, started.device_code);
@@ -87,6 +91,7 @@ function workspaceCard(settings: Settings): HTMLElement {
                     await saveSettings({ workspace, token: data.token });
                     const me = await api.me();
                     await saveSettings({ user: { name: me.name, email: me.email }, broadcast: readBroadcast(me.broadcast) });
+                    await setConnecting(null);
                     location.reload();
                     return;
                 }
@@ -95,6 +100,7 @@ function workspaceCard(settings: Settings): HTMLElement {
             }
             throw new ApiError('expired', 410);
         } catch (error) {
+            await setConnecting(null);
             status.className = 'status error';
             const code = error instanceof ApiError ? error.status : -1;
             status.textContent = code === 403 ? t('options_error_denied') : code === 410 ? t('options_error_expired') : t('options_error_unreachable');

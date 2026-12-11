@@ -541,5 +541,22 @@
     },
     "popup_back_to_timers": {
         "message": "タイマーに戻る"
+    },
+    "popup_connecting_title": {
+        "message": "$1 にサインイン中…",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "popup_connecting_hint": {
+        "message": "Zebu のタブでリクエストを承認してください。完了するとここにタイマーが表示されます。"
+    },
+    "popup_connecting_show": {
+        "message": "Zebu のタブへ移動"
+    },
+    "popup_connecting_restart": {
+        "message": "最初からやり直す"
     }
 }
