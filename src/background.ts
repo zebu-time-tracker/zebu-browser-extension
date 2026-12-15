@@ -15,6 +15,8 @@ import {
   idlePrefillQuery,
   idlePrompt,
   onInput,
+  promptOutdated,
+  thresholdSeconds,
   promptStands,
   type ActivityMarks,
   type IdleAction,
@@ -531,6 +533,12 @@ chrome.runtime.onStartup.addListener(() => {
 // entry, or close it to keep the time. Every answer goes to the server, which
 // tells the other devices; a change pushed back makes an open prompt check
 // whether it still stands. Safari has no idle API: nothing here runs there.
+//
+// The server's answer is the total of every absence nobody has answered for
+// (a notification can go unanswered: on some desktops it leaves the screen by
+// itself). So a prompt already showing is replaced when the total has grown,
+// and an answer carries the total it showed: the server refuses one that is
+// out of date, and the fresh prompt is shown instead.
 
 /** Session storage: when this machine last saw input and last reported it. Tick bookkeeping only; the absence itself is the server's. */
 const ACTIVITY = "idleActivity";
@@ -571,7 +579,7 @@ async function handleInput(returned: boolean): Promise<void> {
   // Only this device's prompt needs the question; with the setting off it
   // still reports below.
   if (plan.check && settings.idleEnabled && hasNotifications()) {
-    const state = await idleState();
+    const state = await idleState(thresholdSeconds(settings.idleMinutes));
     // Unreachable straight after a wake: leave the marks, so the next tick
     // asks again before anything is reported.
     if (state === undefined) return;
@@ -599,10 +607,10 @@ async function handleInput(returned: boolean): Promise<void> {
  * often not back the moment the machine wakes). Undefined when unreachable;
  * null when the workspace answered but has no idle route (not upgraded yet).
  */
-async function idleState(): Promise<IdleState | null | undefined> {
+async function idleState(threshold: number): Promise<IdleState | null | undefined> {
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      return await api.idleState();
+      return await api.idleState(threshold);
     } catch (e) {
       if (!(e instanceof ApiError) || e.status !== 0) return null;
       if (attempt === 0) await new Promise((r) => setTimeout(r, 3000));
@@ -618,11 +626,14 @@ async function storedPrompt(): Promise<IdlePrompt | null> {
 async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
   const open = await storedPrompt();
   if (open?.id === prompt.id) {
-    // Already on screen: leave it be rather than pop it up again.
+    // Already on screen with the same total: leave it be rather than pop it
+    // up again. With a total that has grown (the person went away again
+    // before answering), it is replaced: creating a notification under an
+    // id that is showing takes the old one down first.
     const shown = await new Promise<object>((resolve) =>
       chrome.notifications.getAll((all) => resolve(all ?? {})),
     ).catch(() => ({}));
-    if (prompt.id in shown) return;
+    if (prompt.id in shown && !promptOutdated(open, prompt)) return;
   } else if (open) {
     await forgetPrompt(open.id);
   }
@@ -675,7 +686,15 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
       idle_started_at: prompt.since,
       action,
       entry_id: prompt.entryId,
+      ...(prompt.thresholdSeconds === undefined ? {} : { threshold_seconds: prompt.thresholdSeconds }),
+      ...(prompt.seconds === undefined ? {} : { idle_seconds: prompt.seconds }),
     });
+    // More is pending than this prompt said (it was left on screen through
+    // another absence): nothing was changed. Show what there is to ask now.
+    if (answer.stale) {
+      await askAgain();
+      return;
+    }
     // Only the first device to answer gets a span back, so only it opens the form.
     const prefill =
       action === "discard_new_entry" && answer.applied !== false && answer.idle
@@ -690,17 +709,35 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
   }
 }
 
-/** After a change: close the prompt if nothing runs, another timer runs, or it was answered elsewhere. */
+/** Ask the server afresh and show its prompt, if there is one to show. */
+async function askAgain(): Promise<void> {
+  const settings = await getSettings();
+  if (!settings.idleEnabled || !hasNotifications()) return;
+  const state = await idleState(thresholdSeconds(settings.idleMinutes));
+  const prompt = state ? idlePrompt(state, settings.idleMinutes) : null;
+  if (prompt) await showIdlePrompt(prompt);
+}
+
+/**
+ * After a change: close the prompt if nothing runs, another timer runs, or
+ * it was answered elsewhere. One that still stands is brought up to date.
+ */
 async function recheckIdlePrompt(): Promise<void> {
   const prompt = await storedPrompt();
   if (!prompt) return;
+  const settings = await getSettings();
   let state: IdleState;
   try {
-    state = await api.idleState();
+    state = await api.idleState(prompt.thresholdSeconds ?? thresholdSeconds(settings.idleMinutes));
   } catch {
     return; // ask again on the next change
   }
-  if (!promptStands(prompt, state)) await forgetPrompt(prompt.id);
+  if (!promptStands(prompt, state)) {
+    await forgetPrompt(prompt.id);
+    return;
+  }
+  const fresh = idlePrompt(state, settings.idleMinutes);
+  if (fresh && promptOutdated(prompt, fresh)) await showIdlePrompt(fresh);
 }
 
 if (hasIdle()) {

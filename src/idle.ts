@@ -8,6 +8,13 @@
 // tick means "the person just came back", when to report, whether the
 // server's answer is worth a prompt, whether an open prompt still stands, and
 // what each part of the notification answers.
+//
+// The server adds up every absence nobody has answered for (web app,
+// 2026-12-15). It used to keep only the longest, so a day-long timer came
+// back from a night away asking about the previous day's 44-minute lunch.
+// This device sends its own threshold with the question, so pauses it would
+// never ask about stay out of the total, and sends back the total it showed,
+// so a prompt that has since grown stale cannot remove more than it said.
 
 import { toDateString } from './dates';
 
@@ -19,8 +26,11 @@ export interface IdleState {
     idle_resolved_until: string | null;
     idle_since: string | null;
     idle_until: string | null;
+    /** The total of every absence nobody has answered for (or the open stretch when there is none). */
     idle_seconds: number;
     pending: boolean;
+    /** How many absences `idle_seconds` adds up; absent on a workspace not upgraded yet. */
+    absences?: number;
     server_time?: string;
 }
 
@@ -41,6 +51,10 @@ export interface IdlePrompt {
     /** The server's `idle_since`, sent back as `idle_started_at`. */
     since: string;
     minutes: number;
+    /** The total the prompt shows, sent back so the server can refuse an answer to an outdated prompt. Absent on a prompt stored by an older version. */
+    seconds?: number;
+    /** The threshold the question was asked with; the answer must cover the same absences. */
+    thresholdSeconds?: number;
 }
 
 /** The worker's own record of this machine's input: when it last saw some, and when it last told the server. */
@@ -70,6 +84,9 @@ export const onInput = (marks: ActivityMarks, now: number, returned = false): { 
     report: marks.sentAt === undefined || now - marks.sentAt >= REPORT_EVERY_MS,
 });
 
+/** This device's threshold as the server takes it (`threshold_seconds`). */
+export const thresholdSeconds = (minutes: number): number => Math.max(60, Math.round(minutes * 60));
+
 /** Whole minutes away, as the prompt words it — an absence is never "0 minutes". */
 export const idleMinutes = (seconds: number): number => Math.max(1, Math.round(seconds / 60));
 
@@ -80,7 +97,7 @@ export const idleMinutes = (seconds: number): number => Math.max(1, Math.round(s
  */
 export const idlePrompt = (state: IdleState, thresholdMinutes: number): IdlePrompt | null => {
     if (!state.entry_id || !state.idle_since) return null;
-    if (state.idle_seconds < thresholdMinutes * 60) return null;
+    if (state.idle_seconds < thresholdSeconds(thresholdMinutes)) return null;
     const since = Date.parse(state.idle_since);
     if (Number.isNaN(since)) return null;
     return {
@@ -89,8 +106,18 @@ export const idlePrompt = (state: IdleState, thresholdMinutes: number): IdleProm
         timerStartedAt: state.timer_started_at,
         since: state.idle_since,
         minutes: idleMinutes(state.idle_seconds),
+        seconds: state.idle_seconds,
+        thresholdSeconds: thresholdSeconds(thresholdMinutes),
     };
 };
+
+/**
+ * Whether a prompt already on screen should be replaced by a fresh one about
+ * the same stretch: only when the total moved by a minute or more (another
+ * absence was added). A second or two of drift must not pop it up again.
+ */
+export const promptOutdated = (open: IdlePrompt, fresh: IdlePrompt): boolean =>
+    open.seconds === undefined || fresh.seconds === undefined ? open.minutes !== fresh.minutes : Math.abs(fresh.seconds - open.seconds) >= 60;
 
 const sameInstant = (a: string | null, b: string | null): boolean => (a === null || b === null ? a === b : Date.parse(a) === Date.parse(b));
 
