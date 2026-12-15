@@ -287,7 +287,11 @@ function resumeText(l: LastTimer): HTMLElement {
     const work = resumeWork(l);
     return el('span', { class: 'entry-text resume-text' }, [
         client ? el('span', { class: 'entry-client', text: client }) : '',
-        fullTitle(el('span', { class: 'entry-project clamp-2', text: work }), work),
+        // the task follows the project, lighter and set apart by space
+        fullTitle(
+            el('span', { class: 'entry-project clamp-2' }, [l.project ?? '', l.task ? el('span', { class: l.project ? 'entry-task' : 'entry-task lone', text: l.task }) : '']),
+            work,
+        ),
     ]);
 }
 
@@ -377,7 +381,7 @@ function entryRow(entry: Entry): HTMLElement {
         projectLine.append(el('span', { class: `entry-waiting${entry.agent_waiting ? ' live' : ''}`, text: label }));
     }
 
-    // "Uninvoiced: 32h · Budget: 62%" (board #420).
+    // "Uninvoiced: 32h" then the budget pill "Budget: 62%" (board #420).
     const stats = el('span', { class: 'entry-stats' });
     const drawStats = () => {
         const s = statsFor(entry);
@@ -386,7 +390,7 @@ function entryRow(entry: Entry): HTMLElement {
         if (!s) return;
         stats.append(el('span', { class: 'entry-stats-dim', text: `${t('entry_uninvoiced')}: ${formatHoursShort(s.uninvoiced_minutes, chrome.i18n.getUILanguage())}` }));
         if (s.budget_pct !== null) {
-            stats.append(el('span', { class: 'entry-stats-dim', text: ' · ' }), el('span', { class: `budget-pill ${budgetLevel(s.budget_pct)}`, text: `${t('entry_budget')}: ${s.budget_pct}%` }));
+            stats.append(el('span', { class: `budget-pill ${budgetLevel(s.budget_pct)}`, text: `${t('entry_budget')}: ${s.budget_pct}%` }));
         }
     };
     drawStats();

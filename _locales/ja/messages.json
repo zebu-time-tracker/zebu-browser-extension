@@ -412,7 +412,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "1日あたりの時間 · $1",
+        "message": "1日あたりの時間、$1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -444,7 +444,7 @@
         "message": "次の週"
     },
     "summary_hours_per_month": {
-        "message": "月別の時間 · $1",
+        "message": "月別の時間、$1",
         "placeholders": {
             "1": {
                 "content": "$1"

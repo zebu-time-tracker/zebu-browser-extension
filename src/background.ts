@@ -250,7 +250,7 @@ async function badge(running: Entry | null): Promise<void> {
     await chrome.action.setBadgeBackgroundColor({ color: CLOCK_GREEN });
   }
   await chrome.action.setTitle({
-    title: `${[running.project, running.task].filter(Boolean).join(" · ") || "Zebu"} · ${formatMinutes(minutes)}`,
+    title: `${[running.project, running.task].filter(Boolean).join(", ") || "Zebu"}, ${formatMinutes(minutes)}`,
   });
 }
 

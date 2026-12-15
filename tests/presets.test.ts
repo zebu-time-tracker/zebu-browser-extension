@@ -52,14 +52,14 @@ test('renaming trims, an empty name leaves the row as it was, deleting takes onl
 test('a fresh preset is named after its project, and its task when it has one', () => {
     const withTasks = project({ tasks: [{ id: 'task-1', name: 'Design' }] });
     expect(defaultPresetName(withTasks, '')).toBe('Website');
-    expect(defaultPresetName(withTasks, 'task-1')).toBe('Website · Design');
+    expect(defaultPresetName(withTasks, 'task-1')).toBe('Website, Design');
     expect(defaultPresetName(withTasks, 'task-gone')).toBe('Website');
     expect(defaultPresetName(null, 'task-1')).toBe('');
 });
 
 test('a row reads its client, code, project and task from the live project list, or says the project is gone', () => {
     const rows = presetRows([preset({ task_id: 'task-1' })], [project({ code: 'ACME-1', client: 'Acme', tasks: [{ id: 'task-1', name: 'Design' }] })]);
-    expect(rows[0]).toMatchObject({ subtitle: 'Acme · ACME-1: Website · Design', missing: false });
+    expect(rows[0]).toMatchObject({ subtitle: 'Acme, ACME-1: Website, Design', missing: false });
     expect(rows[0].preset.name).toBe('Website');
     expect(presetRows([preset()], [project({ id: 'somewhere-else' })])[0]).toMatchObject({ missing: true, subtitle: '' });
 });

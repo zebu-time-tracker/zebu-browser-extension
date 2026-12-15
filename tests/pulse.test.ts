@@ -238,7 +238,7 @@ describe('toolbar icon', () => {
         expect(icon.imageData?.[16].first).toBe('fill'); // the square, filled: timing
         expect(icon.imageData?.[16].strokes).toBeGreaterThan(0);
         expect(badgeText).toBe('');
-        expect(title).toBe('Website · Dev · 0:31');
+        expect(title).toBe('Website, Dev, 0:31');
 
         timesheet.mockResolvedValue(sheet(null, 'tok-2'));
         await background.refresh(true);

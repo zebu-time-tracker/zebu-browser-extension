@@ -412,7 +412,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "Ore al giorno · $1",
+        "message": "Ore al giorno, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -444,7 +444,7 @@
         "message": "Settimana successiva"
     },
     "summary_hours_per_month": {
-        "message": "Ore al mese · $1",
+        "message": "Ore al mese, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
