@@ -23,6 +23,13 @@ Conventions:
   `__TARGET__` in.
 - A browser-specific manifest key goes in `browsers/<target>.json`; an
   array there replaces the base's (Safari lists the permissions it can use).
+- Whether a correction needs a reason is the server's answer (strict
+  timekeeping, the web app's `docs/strict-timekeeping.md`): an entry's
+  `reason_required` says a change to its project, task, date or duration, or
+  deleting it, must send `reason`. `editNeedsReason` in `src/entryForm.ts`
+  only asks "did one of those change?", and a 422 on `reason`
+  (`asksReason` on `ApiError` and `CallError`) shows the field too, because
+  the popup's copy of an entry goes stale at midnight.
 - Releases: tag-based, `scripts/release.sh`; nothing here deploys on push.
   Chrome updates only through the Web Store, Firefox through its public
   listing on addons.mozilla.org (`amo/listing.json` is the listing, built

@@ -1,4 +1,4 @@
-import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutHint, saveShortcutKeys, type KeyPress } from '../src/entryForm';
+import { durationToSave, editNeedsReason, isApplePlatform, isSaveShortcut, saveShortcutHint, saveShortcutKeys, type KeyPress } from '../src/entryForm';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, altKey: false, isComposing: false, ...mods });
 
@@ -60,4 +60,21 @@ test('the hint follows the platform and the locale', () => {
 test('the save shortcut as one keycap per key (board #517)', () => {
     expect(saveShortcutKeys(true, 'Ctrl')).toEqual(['⌘', '↵']);
     expect(saveShortcutKeys(false, 'Strg')).toEqual(['Strg', '↵']);
+});
+
+describe('strict timekeeping: when an edit says why', () => {
+    const opened = { projectId: 'p1', taskId: 't1', date: '2026-12-08', duration: '1:00' };
+
+    it('asks only when the hours or what they are charged to change', () => {
+        expect(editNeedsReason(true, opened, { ...opened })).toBe(false);
+        expect(editNeedsReason(true, opened, { ...opened, duration: ' 1:00 ' })).toBe(false);
+        expect(editNeedsReason(true, opened, { ...opened, duration: '1:30' })).toBe(true);
+        expect(editNeedsReason(true, opened, { ...opened, projectId: 'p2' })).toBe(true);
+        expect(editNeedsReason(true, opened, { ...opened, taskId: '' })).toBe(true);
+        expect(editNeedsReason(true, opened, { ...opened, date: '2026-12-07' })).toBe(true);
+    });
+
+    it('never asks for an entry the server does not name', () => {
+        expect(editNeedsReason(false, opened, { ...opened, duration: '2:00' })).toBe(false);
+    });
 });

@@ -43,6 +43,17 @@ export function durationToSave({ typed, opened, mode, today }: DurationInput): D
     return { ok: true, minutes };
 }
 
+/** What the sheet holds that a reason is asked about: the hours and what they are charged to. */
+export type Charged = { projectId: string; taskId: string; date: string; duration: string };
+
+/**
+ * Strict timekeeping: whether saving this edit has to say why. The server
+ * names the entries (`reason_required`); here it is only "did the hours or
+ * what they are charged to change?". The notes are free to edit.
+ */
+export const editNeedsReason = (required: boolean, opened: Charged, now: Charged): boolean =>
+    required && (now.projectId !== opened.projectId || now.taskId !== opened.taskId || now.date !== opened.date || now.duration.trim() !== opened.duration.trim());
+
 /** The keys of a keydown that the save shortcut reads. */
 export type KeyPress = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'isComposing'>;
 

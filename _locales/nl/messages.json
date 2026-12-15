@@ -223,6 +223,15 @@
     "popup_error_duration": {
         "message": "Voer een duur in zoals 1:30, 1,5 of 90m."
     },
+    "popup_reason": {
+        "message": "Reden voor de wijziging"
+    },
+    "popup_reason_required": {
+        "message": "Deze werkruimte gebruikt strikte tijdregistratie. Geef een reden voor de wijziging."
+    },
+    "popup_reason_delete": {
+        "message": "Geef een reden. Zebu bewaart de reden in de geschiedenis."
+    },
     "popup_log": {
         "message": "Tijd vastleggen"
     },

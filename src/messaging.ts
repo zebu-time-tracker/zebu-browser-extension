@@ -7,15 +7,17 @@ export class CallError extends Error {
     constructor(
         message: string,
         public status: number | undefined,
+        /** Strict timekeeping: the server wants a reason for this correction. */
+        public asksReason = false,
     ) {
         super(message);
     }
 }
 
 export async function call<T>(message: Message): Promise<T> {
-    const response = (await chrome.runtime.sendMessage(message)) as { ok: boolean; result?: T; error?: string; status?: number } | undefined;
+    const response = (await chrome.runtime.sendMessage(message)) as { ok: boolean; result?: T; error?: string; status?: number; asksReason?: boolean } | undefined;
     if (!response) throw new CallError('no response from the extension', undefined);
-    if (!response.ok) throw new CallError(response.error ?? 'unknown error', response.status);
+    if (!response.ok) throw new CallError(response.error ?? 'unknown error', response.status, !!response.asksReason);
     return response.result as T;
 }
 
@@ -33,6 +35,8 @@ export const t = (key: string, ...subs: string[]): string => chrome.i18n.getMess
 export const errorText = (error: unknown): string => {
     if (error instanceof CallError && error.status === 0) return t('popup_error_unreachable');
     if (error instanceof CallError && error.status === 402 && error.message) return error.message;
+    // The server asking why time is corrected is an instruction too, in the person's language.
+    if (error instanceof CallError && error.asksReason && error.message) return error.message;
 
     return t('popup_error_generic', error instanceof Error ? error.message : String(error));
 };
