@@ -692,9 +692,10 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
     // More is pending than this prompt said (it was left on screen through
     // another absence): nothing was changed. Show what there is to ask now.
     // If the server cannot be asked just now, the prompt goes back up as it
-    // was, so the absence is not left without a question.
+    // was, so the absence is not left without a question. Not over a prompt
+    // that something else put up meanwhile: that one is newer.
     if (answer.stale) {
-      if (!(await askAgain())) await showIdlePrompt(prompt);
+      if (!(await askAgain()) && !(await storedPrompt())) await showIdlePrompt(prompt);
       return;
     }
     // Only the first device to answer gets a span back, so only it opens the form.
