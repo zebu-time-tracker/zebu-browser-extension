@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 // The service worker's half of idle detection (board #333): the server holds
 // the absence, so what matters here is the order of the calls (ask before
 // reporting), that every part of the notification answers the server with
-// the prompt's own stretch and entry, and that a prompt answered elsewhere
-// goes away.
+// the prompt's own stretch and entry, that a prompt answered elsewhere goes
+// away, and that a prompt left on screen never says less than is pending.
 
 const calls: string[] = [];
 const idleState = vi.fn();
@@ -27,7 +27,7 @@ vi.mock('../src/api', () => {
             timesheet: () => (calls.push('timesheet'), timesheet()),
             pulse: async () => ({ token: 'tok-1', running: true }),
             me: async () => ({}),
-            idleState: () => (calls.push('idleState'), idleState()),
+            idleState: (threshold?: number) => (calls.push('idleState'), idleState(threshold)),
             idleTimer: (payload: unknown) => (calls.push('idleTimer'), idleTimer(payload)),
             reportActivity: (at?: string) => (calls.push('activity'), reportActivity(at)),
         },
@@ -124,6 +124,7 @@ describe('coming back', () => {
         await comeBack();
         expect(calls.indexOf('idleState')).toBeGreaterThanOrEqual(0);
         expect(calls.indexOf('idleState')).toBeLessThan(calls.indexOf('activity'));
+        expect(idleState).toHaveBeenCalledWith(600); // this device's own threshold, ten minutes
         expect(shown[PROMPT_ID].title).toBe('idle_title 2unit_hour');
         expect(shown[PROMPT_ID].buttons?.map((b) => b.title)).toEqual(['idle_remove_keep 2unit_hour', 'idle_remove_stop 2unit_hour']);
     });
@@ -184,7 +185,7 @@ describe('answering', () => {
         idleTimer.mockResolvedValue({ applied: true, entry: running, idle: { started_at: pending.idle_since, ended_at: '2026-09-22T11:03:00+00:00', minutes: 120 } });
         listeners.button(PROMPT_ID as never, 1 as never);
         await settle();
-        expect(idleTimer).toHaveBeenCalledWith({ idle_started_at: pending.idle_since, action: 'discard_stop', entry_id: '01K-A' });
+        expect(idleTimer).toHaveBeenCalledWith({ idle_started_at: pending.idle_since, action: 'discard_stop', entry_id: '01K-A', threshold_seconds: 600, idle_seconds: 7200 });
         expect(shown[PROMPT_ID]).toBeUndefined();
         expect(local.idlePrompt).toBeUndefined();
         expect(calls.filter((c) => c === 'idleTimer')).toHaveLength(1); // clearing it is not read as "keep"
@@ -213,6 +214,101 @@ describe('answering', () => {
         listeners.closed(PROMPT_ID as never, true as never);
         await settle();
         expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'keep', entry_id: '01K-A' }));
+    });
+});
+
+// What the owner reported (2026-12-15): the prompt about a 44-minute lunch
+// was never answered, and was still what he read after a night away.
+describe('a prompt left unanswered through another absence', () => {
+    const lunch = { ...pending, pending: true, absences: 1, idle_since: '2026-09-22T11:21:00+00:00', idle_until: '2026-09-22T12:05:00+00:00', idle_seconds: 44 * 60 };
+    const withNight = { ...lunch, absences: 2, idle_until: null, idle_seconds: (44 + 1005) * 60 };
+    const LUNCH_ID = `zebu-idle-${Date.parse('2026-09-22T11:21:00Z')}`;
+
+    test('is replaced by the new total when the person comes back', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[LUNCH_ID].title).toBe('idle_title 44unit_minute');
+
+        idleState.mockResolvedValue(withNight);
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
+        expect((local.idlePrompt as { seconds: number }).seconds).toBe(1049 * 60);
+        expect(idleTimer).not.toHaveBeenCalled(); // replacing it is not an answer
+    });
+
+    test('asked again with the same total, it is left alone', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+        const first = shown[LUNCH_ID];
+        idleState.mockResolvedValue({ ...lunch, idle_seconds: 44 * 60 + 1 });
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[LUNCH_ID]).toBe(first);
+    });
+
+    test('an answer the server calls out of date removes nothing here and shows the fresh prompt', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+
+        idleTimer.mockResolvedValue({ applied: false, stale: true, entry: running, idle: null });
+        idleState.mockResolvedValue(withNight);
+        listeners.button(LUNCH_ID as never, 0 as never);
+        await settle();
+
+        expect(idleTimer).toHaveBeenCalledTimes(1);
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_keep', idle_seconds: 44 * 60 }));
+        expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
+        expect(windows).toEqual([]);
+    });
+
+    test('when the server cannot be asked after an out-of-date answer, the prompt goes back up', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockResolvedValue({ applied: false, stale: true, entry: running, idle: null });
+        idleState.mockRejectedValue(new ApiError('offline', 0));
+        vi.useFakeTimers();
+        try {
+            listeners.button(LUNCH_ID as never, 0 as never);
+            await vi.advanceTimersByTimeAsync(4000); // both attempts, three seconds apart
+        } finally {
+            vi.useRealTimers();
+        }
+        await settle();
+
+        // the absence still has its question, with the total it showed before
+        expect(shown[LUNCH_ID].title).toBe('idle_title 44unit_minute');
+        expect((local.idlePrompt as { seconds: number }).seconds).toBe(44 * 60);
+    });
+
+    test('a refreshed prompt keeps the threshold it was asked with, whatever the setting says now', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+        expect((local.idlePrompt as { thresholdSeconds: number }).thresholdSeconds).toBe(600);
+
+        const before = local.settings;
+        local.settings = { ...(before as object), idleMinutes: 1 };
+        try {
+            idleState.mockClear();
+            idleState.mockResolvedValue(withNight);
+            pulseToken = 'tok-3';
+            const { refresh } = await import('../src/background');
+            await refresh(true);
+            await settle();
+        } finally {
+            local.settings = before;
+        }
+
+        expect(idleState).toHaveBeenLastCalledWith(600);
+        expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
+        expect(local.idlePrompt).toMatchObject({ seconds: 1049 * 60, thresholdSeconds: 600 });
     });
 });
 

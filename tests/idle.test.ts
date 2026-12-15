@@ -8,10 +8,12 @@ import {
     idlePrefillQuery,
     idlePrompt,
     onInput,
+    promptOutdated,
     promptStands,
     readIdlePrefill,
     REPORT_EVERY_MS,
     RETURN_GAP_MS,
+    thresholdSeconds,
     type IdleState,
 } from '../src/idle';
 
@@ -60,8 +62,31 @@ describe("the server's answer", () => {
             timerStartedAt: '2026-09-22T09:00:00+00:00',
             since: '2026-09-22T09:03:00+00:00',
             minutes: 120,
+            // what the prompt showed and what it was asked with go back with the answer
+            seconds: 7200,
+            thresholdSeconds: 600,
         });
         expect(idlePrompt(state({ idle_seconds: 600 }), 10)?.minutes).toBe(10);
+    });
+
+    test('several absences come as one total: yesterday\'s lunch and the night after it', () => {
+        const day = state({ pending: true, absences: 2, idle_since: '2026-09-22T11:21:00+00:00', idle_until: null, idle_seconds: (44 + 1005) * 60 });
+        expect(idlePrompt(day, 10)?.minutes).toBe(1049);
+    });
+
+    test('the threshold goes to the server in seconds, never under a minute', () => {
+        expect(thresholdSeconds(10)).toBe(600);
+        expect(thresholdSeconds(0)).toBe(60);
+    });
+
+    test('a prompt on screen is replaced only when its total moved by a minute or more', () => {
+        const open = idlePrompt(state({ idle_seconds: 44 * 60 }), 10)!;
+        expect(promptOutdated(open, idlePrompt(state({ idle_seconds: 44 * 60 + 2 }), 10)!)).toBe(false);
+        expect(promptOutdated(open, idlePrompt(state({ idle_seconds: 1049 * 60 }), 10)!)).toBe(true);
+        // one stored by a version that kept no seconds: go by the minutes it showed
+        const { seconds: _seconds, ...old } = open;
+        expect(promptOutdated(old, idlePrompt(state({ idle_seconds: 44 * 60 + 2 }), 10)!)).toBe(false);
+        expect(promptOutdated(old, idlePrompt(state({ idle_seconds: 1049 * 60 }), 10)!)).toBe(true);
     });
 
     test('a night away is the whole night, not the last few minutes', () => {

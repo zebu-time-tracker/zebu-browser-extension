@@ -149,14 +149,22 @@ export const api = {
     stopTimer: () => request<{ entry: Entry | null }>('POST', '/timer/stop', {}),
     /** This machine saw input while a timer runs (board #333); the server throttles, a report a minute is plenty. Always 204. */
     reportActivity: (at?: string) => request<void>('POST', '/timer/activity', at ? { at } : {}),
-    /** What to ask about: the pending gap, else the live stretch since the person was last seen on any device (board #333). */
-    idleState: () => request<IdleState>('GET', '/timer/idle'),
+    /**
+     * What to ask about (board #333): every absence nobody has answered for,
+     * added up, else the open stretch since the person was last seen on any
+     * device. `thresholdSeconds` is this device's own setting: absences
+     * shorter than it are left out of the total.
+     */
+    idleState: (thresholdSeconds?: number) =>
+        request<IdleState>('GET', thresholdSeconds === undefined ? '/timer/idle' : `/timer/idle?threshold_seconds=${Math.round(thresholdSeconds)}`),
     /**
      * Answer an idle prompt (board #269, #333). `entry_id` makes a stale
      * answer do nothing; so does a second answer to the same stretch.
+     * `idle_seconds` is the total the prompt showed: when more is pending by
+     * now, nothing changes and the reply is `stale` (ask again).
      */
-    idleTimer: (payload: { idle_started_at: string; action: IdleAction; entry_id?: string }) =>
-        request<{ applied?: boolean; entry: Entry | null; idle?: IdleSpan | null }>('POST', '/timer/idle', payload),
+    idleTimer: (payload: { idle_started_at: string; action: IdleAction; entry_id?: string; threshold_seconds?: number; idle_seconds?: number }) =>
+        request<{ applied?: boolean; stale?: boolean; entry: Entry | null; idle?: IdleSpan | null }>('POST', '/timer/idle', payload),
     summary: () => request<Summary>('GET', '/summary'),
     // Finished blocks, the same calls the desktop makes (board #267). The
     // server refuses edits to locked entries and approved weeks.
