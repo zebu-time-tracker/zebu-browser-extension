@@ -691,8 +691,10 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
     });
     // More is pending than this prompt said (it was left on screen through
     // another absence): nothing was changed. Show what there is to ask now.
+    // If the server cannot be asked just now, the prompt goes back up as it
+    // was, so the absence is not left without a question.
     if (answer.stale) {
-      await askAgain();
+      if (!(await askAgain())) await showIdlePrompt(prompt);
       return;
     }
     // Only the first device to answer gets a span back, so only it opens the form.
@@ -709,13 +711,18 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
   }
 }
 
-/** Ask the server afresh and show its prompt, if there is one to show. */
-async function askAgain(): Promise<void> {
+/**
+ * Ask the server afresh and show its prompt, if there is one to show.
+ * False when the server could not be reached, so nothing is known.
+ */
+async function askAgain(): Promise<boolean> {
   const settings = await getSettings();
-  if (!settings.idleEnabled || !hasNotifications()) return;
+  if (!settings.idleEnabled || !hasNotifications()) return true;
   const state = await idleState(thresholdSeconds(settings.idleMinutes));
+  if (state === undefined) return false;
   const prompt = state ? idlePrompt(state, settings.idleMinutes) : null;
   if (prompt) await showIdlePrompt(prompt);
+  return true;
 }
 
 /**
@@ -726,9 +733,13 @@ async function recheckIdlePrompt(): Promise<void> {
   const prompt = await storedPrompt();
   if (!prompt) return;
   const settings = await getSettings();
+  // The threshold the prompt was asked with, for the question and for the
+  // prompt built from its answer: a total always goes with the threshold
+  // that produced it, even when the setting changed meanwhile.
+  const threshold = prompt.thresholdSeconds ?? thresholdSeconds(settings.idleMinutes);
   let state: IdleState;
   try {
-    state = await api.idleState(prompt.thresholdSeconds ?? thresholdSeconds(settings.idleMinutes));
+    state = await api.idleState(threshold);
   } catch {
     return; // ask again on the next change
   }
@@ -736,7 +747,7 @@ async function recheckIdlePrompt(): Promise<void> {
     await forgetPrompt(prompt.id);
     return;
   }
-  const fresh = idlePrompt(state, settings.idleMinutes);
+  const fresh = idlePrompt(state, threshold / 60);
   if (fresh && promptOutdated(prompt, fresh)) await showIdlePrompt(fresh);
 }
 

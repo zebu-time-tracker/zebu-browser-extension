@@ -264,6 +264,52 @@ describe('a prompt left unanswered through another absence', () => {
         expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
         expect(windows).toEqual([]);
     });
+
+    test('when the server cannot be asked after an out-of-date answer, the prompt goes back up', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockResolvedValue({ applied: false, stale: true, entry: running, idle: null });
+        idleState.mockRejectedValue(new ApiError('offline', 0));
+        vi.useFakeTimers();
+        try {
+            listeners.button(LUNCH_ID as never, 0 as never);
+            await vi.advanceTimersByTimeAsync(4000); // both attempts, three seconds apart
+        } finally {
+            vi.useRealTimers();
+        }
+        await settle();
+
+        // the absence still has its question, with the total it showed before
+        expect(shown[LUNCH_ID].title).toBe('idle_title 44unit_minute');
+        expect((local.idlePrompt as { seconds: number }).seconds).toBe(44 * 60);
+    });
+
+    test('a refreshed prompt keeps the threshold it was asked with, whatever the setting says now', async () => {
+        idleState.mockResolvedValue(lunch);
+        listeners.idle('active' as never);
+        await settle();
+        expect((local.idlePrompt as { thresholdSeconds: number }).thresholdSeconds).toBe(600);
+
+        const before = local.settings;
+        local.settings = { ...(before as object), idleMinutes: 1 };
+        try {
+            idleState.mockClear();
+            idleState.mockResolvedValue(withNight);
+            pulseToken = 'tok-3';
+            const { refresh } = await import('../src/background');
+            await refresh(true);
+            await settle();
+        } finally {
+            local.settings = before;
+        }
+
+        expect(idleState).toHaveBeenLastCalledWith(600);
+        expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
+        expect(local.idlePrompt).toMatchObject({ seconds: 1049 * 60, thresholdSeconds: 600 });
+    });
 });
 
 test('a change pushed from another device closes a prompt answered there', async () => {
