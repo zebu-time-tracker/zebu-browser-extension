@@ -177,7 +177,10 @@ export type Message =
     // the last timer, resumed (board #268)
     | { type: 'timer:resume-last' }
     // the summary view (board #269)
-    | { type: 'summary:get' };
+    | { type: 'summary:get' }
+    // idle time nobody has answered for, shown in the popup as well as in the notification
+    | { type: 'idle:get' }
+    | { type: 'idle:answer'; id: string; action: 'keep' | 'discard_keep' | 'discard_stop' | 'discard_new_entry' };
 
 export const DEFAULT_SETTINGS: Settings = {
     workspace: '',

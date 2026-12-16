@@ -364,6 +364,17 @@
             }
         }
     },
+    "idle_new_entry": {
+        "message": "Añadir $1 como nueva entrada",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "idle_keep": {
+        "message": "Ignorar"
+    },
     "options_idle_heading": {
         "message": "Detección de inactividad"
     },
