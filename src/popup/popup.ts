@@ -48,6 +48,8 @@ let sheet: WeekSheet = { entries: [], weekStart: '', weekLocked: false, projectS
 let errorMessage = '';
 /** Idle time nobody has answered for, shown above the day until it is answered (the notification is easy to miss). */
 let idle: IdlePrompt | null = null;
+/** Why the last answer to it did not go through; kept here so a redraw does not lose it. */
+let idleError = '';
 /** A sign-in started on the options page and still waiting for approval. */
 let connecting: Connecting | null = null;
 let formOpen = false;
@@ -146,6 +148,7 @@ async function loadIdle(): Promise<void> {
         return;
     }
     idle = await call<IdlePrompt | null>({ type: 'idle:get' }).catch(() => idle);
+    if (!idle) idleError = '';
 }
 
 async function reload(): Promise<void> {
@@ -343,10 +346,26 @@ function idleAsk(inRow: boolean): HTMLElement | '' {
     if (!ask || !r || ask.entryId !== r.id) return '';
     if (!inRow && runningRowShown()) return '';
     const span = formatDurationHuman(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
-    const error = el('p', { class: 'error' });
+    const error = el('p', { class: 'error', text: idleError });
+    const buttons: HTMLButtonElement[] = [];
     const choice = (className: string, label: string, action: IdleAction): HTMLButtonElement => {
         const button = el('button', { type: 'button', class: className, text: label });
-        button.addEventListener('click', () => void act(() => call({ type: 'idle:answer', id: ask.id, action }), error, button));
+        buttons.push(button);
+        button.addEventListener('click', async () => {
+            buttons.forEach((b) => (b.disabled = true));
+            try {
+                // with the total shown here: the answer is to what was read
+                await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds, thresholdSeconds: ask.thresholdSeconds });
+                idleError = '';
+                await reload();
+                closeOverlays();
+            } catch (e) {
+                // the question stands: show why, and ask again what there is to answer
+                idleError = errorText(e);
+                await loadIdle().catch(() => undefined);
+            }
+            render();
+        });
         return button;
     };
     return el('section', { class: `idle-ask${inRow ? ' in-row' : ''}`, role: 'alert' }, [

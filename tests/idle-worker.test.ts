@@ -372,6 +372,46 @@ describe('the popup shows idle time nobody has answered for (a notification is e
         expect(badgeText).not.toBe('!');
     });
 
+    test('the answer is to the total the popup showed, even when the stored question grew meanwhile', async () => {
+        idleState.mockResolvedValue(ten);
+        const first = await ask<Prompt>({ type: 'idle:get' });
+        expect(first).toMatchObject({ id: ID, seconds: 600 });
+        // the worker learns of the night before the click arrives
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        expect(local.idlePrompt).toMatchObject({ seconds: 30438 });
+
+        idleTimer.mockResolvedValue({ applied: false, stale: true, entry: running, idle: null });
+        await ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_keep', seconds: 600, thresholdSeconds: 600 });
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ idle_seconds: 600, threshold_seconds: 600 }));
+    });
+
+    test('an answer that does not reach the server leaves the question standing', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockRejectedValue(new ApiError('offline', 0));
+        await expect(ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_stop', seconds: 30438, thresholdSeconds: 600 })).rejects.toThrow();
+        expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438 });
+    });
+
+    test('with idle detection off, the toolbar icon carries no mark for a question kept from before', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        const before = local.settings;
+        local.settings = { ...(before as object), idleEnabled: false };
+        try {
+            const { refresh } = await import('../src/background');
+            pulseToken = 'tok-5';
+            await refresh(true);
+            await settle();
+            // one more minute on the clock redraws the icon
+            expect(badgeText).not.toBe('!');
+        } finally {
+            local.settings = before;
+        }
+    });
+
     test('answered on another device meanwhile: the popup gets nothing and the stored question goes', async () => {
         idleState.mockResolvedValue(night);
         await ask<Prompt>({ type: 'idle:get' });

@@ -236,7 +236,8 @@ async function badge(running: Entry | null): Promise<void> {
     : null;
   // Idle time nobody has answered for: a mark on the icon until it is
   // answered, because the notification can be missed or leave the screen.
-  const asking = running ? await storedPrompt() : null;
+  // Not with idle detection off: the popup then offers no way to answer.
+  const asking = running && (await getSettings()).idleEnabled ? await storedPrompt() : null;
   const ask = asking && asking.entryId === running?.id ? asking : null;
   const key = running ? `${running.id}:${minutes}:${ask ? ask.minutes : ""}` : "";
   if (key === shownClock) return;
@@ -441,7 +442,7 @@ chrome.runtime.onMessage.addListener(
         case "idle:get":
           return idleForPopup();
         case "idle:answer":
-          await answerPrompt(message.id, message.action);
+          await answerPrompt(message.id, message.action, { seconds: message.seconds, thresholdSeconds: message.thresholdSeconds });
           return idleForPopup();
         case "summary:get":
           return api.summary();
@@ -744,17 +745,26 @@ async function idleForPopup(): Promise<IdlePrompt | null> {
 }
 
 /** Answer the prompt `id` with `action`; a new entry opens the form with the removed stretch. */
-async function answerPrompt(id: string, action: IdleAction): Promise<void> {
+async function answerPrompt(
+  id: string,
+  action: IdleAction,
+  shown: { seconds?: number; thresholdSeconds?: number } = {},
+): Promise<void> {
   const prompt = await storedPrompt();
   if (!prompt || prompt.id !== id) return;
+  // The popup says which total it showed: the stored prompt may have grown
+  // under the same id between the click and here, and the answer is to
+  // what was read. The server refuses a total that is out of date.
+  const seconds = shown.seconds ?? prompt.seconds;
+  const threshold = shown.thresholdSeconds ?? prompt.thresholdSeconds;
   await forgetPrompt(id);
   try {
     const answer = await api.idleTimer({
       idle_started_at: prompt.since,
       action,
       entry_id: prompt.entryId,
-      ...(prompt.thresholdSeconds === undefined ? {} : { threshold_seconds: prompt.thresholdSeconds }),
-      ...(prompt.seconds === undefined ? {} : { idle_seconds: prompt.seconds }),
+      ...(threshold === undefined ? {} : { threshold_seconds: threshold }),
+      ...(seconds === undefined ? {} : { idle_seconds: seconds }),
     });
     // More is pending than this prompt said (it was left on screen through
     // another absence): nothing was changed. Show what there is to ask now.
@@ -774,6 +784,11 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
       await setPendingIssue(null);
       await openTimerWindow(idlePrefillQuery(prefill));
     }
+  } catch (e) {
+    // The answer did not reach the server: the question stands, so it is
+    // kept (the popup and the toolbar mark show it) for another try.
+    if (!(await storedPrompt())) await storePrompt(prompt);
+    throw e;
   } finally {
     await changed();
   }
