@@ -327,14 +327,21 @@ function resumeBar(): HTMLElement | '' {
     return button;
 }
 
+/** Whether the running timer has its own row in the day that is shown. */
+const runningRowShown = (): boolean => !!state.running && sheet.entries.some((e) => e.id === state.running!.id && e.date === selectedDate);
+
 /**
  * Idle time nobody has answered for, with the notification's choices. It
  * stays until one is picked: here, in the notification or on another device.
+ * It is part of the running timer: inside its row (`inRow`, where the row
+ * already says which timer it is), or under the banner that stands in for
+ * the row while another day is shown.
  */
-function idleBar(): HTMLElement | '' {
+function idleAsk(inRow: boolean): HTMLElement | '' {
     const ask = idle;
     const r = state.running;
     if (!ask || !r || ask.entryId !== r.id) return '';
+    if (!inRow && runningRowShown()) return '';
     const span = formatDurationHuman(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
     const error = el('p', { class: 'error' });
     const choice = (className: string, label: string, action: IdleAction): HTMLButtonElement => {
@@ -342,9 +349,9 @@ function idleBar(): HTMLElement | '' {
         button.addEventListener('click', () => void act(() => call({ type: 'idle:answer', id: ask.id, action }), error, button));
         return button;
     };
-    return el('section', { class: 'idle-ask', role: 'alert' }, [
+    return el('section', { class: `idle-ask${inRow ? ' in-row' : ''}`, role: 'alert' }, [
         el('p', { class: 'idle-ask-title', text: t('idle_title', span) }),
-        el('p', { class: 'idle-ask-text', text: r.project ? t('idle_message', r.project) : t('idle_message_plain') }),
+        inRow ? '' : el('p', { class: 'idle-ask-text', text: r.project ? t('idle_message', r.project) : t('idle_message_plain') }),
         el('div', { class: 'idle-ask-actions' }, [
             choice('btn-primary', t('idle_remove_keep', span), 'discard_keep'),
             choice('btn-outline', t('idle_remove_stop', span), 'discard_stop'),
@@ -469,8 +476,11 @@ function entryRow(entry: Entry): HTMLElement {
         children.push(play);
     }
     if (entry.locked) children.push(el('span', { class: 'entry-lock', title: t('popup_invoiced'), text: '🔒' }));
+    // idle time nobody has answered for is part of the running timer: its clock includes it
+    const asking = running ? idleAsk(true) : '';
+    if (asking) children.push(asking);
 
-    const row = el('div', { class: `entry${running ? ' running' : ''}`, 'data-entry': entry.id }, children);
+    const row = el('div', { class: `entry${running ? ' running' : ''}${asking ? ' asking' : ''}`, 'data-entry': entry.id }, children);
     if (flash?.id === entry.id) {
         // a redraw mid-fade picks the fade up where it was rather than restarting it
         row.classList.add('flash');
@@ -1084,7 +1094,7 @@ function renderMain(): void {
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), idleBar(), resumeBar(), runningElsewhere(), entriesList(), footer());
+        main.append(weekStrip(), resumeBar(), runningElsewhere(), idleAsk(false), entriesList(), footer());
         if (confirmNewDay) main.append(newDaySheet());
         if (formOpen) main.append(entrySheet());
         if (presetsOpen && !sheet.weekLocked) {
