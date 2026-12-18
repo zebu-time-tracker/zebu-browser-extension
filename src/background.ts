@@ -660,7 +660,9 @@ const notificationsShown = (): Promise<object> =>
 /** Keep the question, and mark the toolbar icon with it. */
 async function storePrompt(prompt: IdlePrompt): Promise<void> {
   await chrome.storage.local.set({ [PROMPT]: prompt });
-  await badge(cache.running);
+  // The mark is an extra: when it cannot be drawn, the caller still goes on
+  // (a notification with the old total must still be replaced).
+  await badge(cache.running).catch(() => undefined);
 }
 
 async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
@@ -730,6 +732,10 @@ async function idleForPopup(): Promise<IdlePrompt | null> {
     // Unreachable: what was last known. A workspace without the idle route has nothing to ask.
     return e instanceof ApiError && e.status === 0 ? open : null;
   }
+  // While the server was asked, the question changed (answered, or another
+  // timer's notification went up): that one is newer than this answer.
+  const now = await storedPrompt();
+  if ((now?.id ?? null) !== (open?.id ?? null)) return now;
   const fresh = idlePrompt(state, threshold / 60);
   if (!fresh) {
     if (open) await forgetPrompt(open.id);
@@ -757,6 +763,7 @@ async function answerPrompt(
   // what was read. The server refuses a total that is out of date.
   const seconds = shown.seconds ?? prompt.seconds;
   const threshold = shown.thresholdSeconds ?? prompt.thresholdSeconds;
+  const listed = id in (await notificationsShown());
   await forgetPrompt(id);
   try {
     const answer = await api.idleTimer({
@@ -787,7 +794,11 @@ async function answerPrompt(
   } catch (e) {
     // The answer did not reach the server: the question stands, so it is
     // kept (the popup and the toolbar mark show it) for another try.
-    if (!(await storedPrompt())) await storePrompt(prompt);
+    // A notification that was up goes back up with its choices.
+    if (!(await storedPrompt())) {
+      await storePrompt(prompt);
+      if (listed) await showIdlePrompt(prompt).catch(() => undefined);
+    }
     throw e;
   } finally {
     await changed();

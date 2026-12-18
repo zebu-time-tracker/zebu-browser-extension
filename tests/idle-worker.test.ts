@@ -395,6 +395,32 @@ describe('the popup shows idle time nobody has answered for (a notification is e
         expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438 });
     });
 
+    test('a failed answer puts a notification that was up back up, with its choices', async () => {
+        idleState.mockResolvedValue(night);
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[ID]).toBeDefined();
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockRejectedValue(new ApiError('offline', 0));
+        await expect(ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_stop', seconds: 30438, thresholdSeconds: 600 })).rejects.toThrow();
+        expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438 });
+        expect(shown[ID].title).toBe('idle_title 8unit_hour 27unit_minute');
+    });
+
+    test('a slow answer to the popup does not replace a question that went up meanwhile', async () => {
+        // the popup asks with nothing stored; before the server answers,
+        // another timer's notification takes the place
+        let answer: (state: object) => void = () => undefined;
+        idleState.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+        const asked = ask<Prompt>({ type: 'idle:get' });
+        await settle();
+        const newer = { id: 'zebu-idle-newer', entryId: '01K-B', timerStartedAt: '2026-09-22T12:00:00+00:00', since: '2026-09-22T12:05:00+00:00', minutes: 20, seconds: 1200, thresholdSeconds: 600 };
+        local.idlePrompt = newer;
+        answer(night);
+        expect(await asked).toMatchObject({ id: 'zebu-idle-newer' });
+        expect(local.idlePrompt).toBe(newer);
+    });
+
     test('with idle detection off, the toolbar icon carries no mark for a question kept from before', async () => {
         idleState.mockResolvedValue(night);
         await ask<Prompt>({ type: 'idle:get' });

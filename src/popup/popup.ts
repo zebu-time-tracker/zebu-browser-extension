@@ -347,7 +347,8 @@ const runningRowShown = (): boolean => !!state.running && sheet.entries.some((e)
 function idleAsk(inRow: boolean): HTMLElement | '' {
     const ask = idle;
     const r = state.running;
-    if (!ask || !r || ask.entryId !== r.id) return '';
+    // switched off in Settings: no question, though the worker keeps it for when it is switched on again
+    if (!ask || !r || ask.entryId !== r.id || !settings.idleEnabled) return '';
     if (!inRow && runningRowShown()) return '';
     const span = formatDurationHuman(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
     const error = el('p', { class: 'error', text: idleError });
@@ -358,17 +359,19 @@ function idleAsk(inRow: boolean): HTMLElement | '' {
         button.addEventListener('click', async () => {
             buttons.forEach((b) => (b.disabled = true));
             try {
-                // with the total shown here: the answer is to what was read
-                await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds, thresholdSeconds: ask.thresholdSeconds });
+                // with the total shown here: the answer is to what was read. A
+                // question kept by an older version has whole minutes only.
+                await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds ?? ask.minutes * 60, thresholdSeconds: ask.thresholdSeconds });
                 idleError = '';
                 await reload();
-                closeOverlays();
+                // an entry form opened meanwhile keeps what was typed in it
+                if (!formOpen) closeOverlays();
             } catch (e) {
                 // the question stands: show why, and ask again what there is to answer
                 idleError = errorText(e);
                 await loadIdle().catch(() => undefined);
             }
-            render();
+            if (!formOpen) render();
         });
         return button;
     };
