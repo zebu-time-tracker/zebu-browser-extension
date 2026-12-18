@@ -364,6 +364,17 @@
             }
         }
     },
+    "idle_new_entry": {
+        "message": "$1 を新規エントリとして追加",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "idle_keep": {
+        "message": "無視"
+    },
     "options_idle_heading": {
         "message": "無操作の検出"
     },

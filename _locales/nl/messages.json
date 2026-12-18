@@ -364,6 +364,17 @@
             }
         }
     },
+    "idle_new_entry": {
+        "message": "$1 toevoegen als nieuwe registratie",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "idle_keep": {
+        "message": "Negeren"
+    },
     "options_idle_heading": {
         "message": "Inactiviteit detecteren"
     },

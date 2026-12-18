@@ -13,6 +13,8 @@
     --accent: #16a34a;
     --accent-soft: rgba(22, 163, 74, 0.18);
     --danger: #ef4444;
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.16);
     --header-from: #15803d;
     --header-to: #16a34a;
 }
@@ -598,6 +600,69 @@ textarea:focus {
     50% {
         opacity: 0.35;
     }
+}
+
+/* ---- idle time waiting for an answer ---- */
+/* In the running timer's own row: the row turns from "running" green to
+   amber, a straight bar down its left edge, and the question sits under the
+   entry. The clock is amber too: it includes the time away. */
+.entry.asking {
+    flex-wrap: wrap;
+    background: var(--warn-soft);
+    box-shadow: inset 3px 0 0 var(--warn);
+}
+.entry.asking .entry-time {
+    color: var(--warn);
+}
+.idle-ask.in-row {
+    flex-basis: 100%;
+    margin: 2px 0;
+    padding: 9px 0 0;
+    border: 0;
+    border-top: 1px solid rgba(217, 119, 6, 0.4);
+    border-radius: 0;
+    background: none;
+}
+.idle-ask.in-row .idle-ask-actions {
+    margin-top: 6px;
+}
+.idle-ask {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 2px;
+    margin: 6px 10px 0;
+    padding: 10px 12px 8px;
+    border: 1px solid var(--warn);
+    border-radius: 10px;
+    background: var(--warn-soft);
+}
+.idle-ask-title {
+    font-weight: 700;
+    font-size: 14px;
+}
+.idle-ask-text {
+    color: var(--muted);
+    font-size: 12px;
+}
+.idle-ask-actions {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+}
+.idle-ask-actions .btn-outline {
+    width: 100%;
+    background: var(--bg-raised);
+    font-weight: 600;
+}
+.idle-ask-keep {
+    align-self: center;
+    padding: 4px 10px;
+    color: var(--muted);
+}
+.idle-ask-keep:hover {
+    color: var(--text);
 }
 
 /* ---- the resume bar and the running-elsewhere banner ---- */

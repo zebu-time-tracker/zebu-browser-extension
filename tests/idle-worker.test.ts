@@ -60,19 +60,27 @@ const area = (store: Record<string, unknown>) => ({
 const listeners: Record<string, (...args: never[]) => void> = {};
 const on = (name: string) => ({ addListener: (fn: (...args: never[]) => void) => void (listeners[name] = fn) });
 const shown: Record<string, { title: string; buttons?: { title: string }[] }> = {};
+let badgeText = '';
+/** What the popup would get back from the worker for `message`. */
+const ask = <T>(message: object): Promise<T> =>
+    new Promise((resolve, reject) =>
+        (listeners.message as unknown as (m: object, s: object, r: (a: { ok: boolean; result?: T; error?: string }) => void) => void)(message, {}, (answer) =>
+            answer.ok ? resolve(answer.result as T) : reject(new Error(answer.error)),
+        ),
+    );
 const windows: string[] = [];
 let inputState = 'locked';
 
 (globalThis as unknown as { chrome: unknown }).chrome = {
     storage: { local: area(local), session: area(session), onChanged: { addListener: () => undefined } },
     i18n: { getMessage: (key: string, subs: string[]) => [key, ...subs].join(' ') },
-    action: { setBadgeText: async () => undefined, setBadgeBackgroundColor: async () => undefined, setIcon: async () => undefined, setTitle: async () => undefined },
+    action: { setBadgeText: async (o: { text: string }) => void (badgeText = o.text), setBadgeBackgroundColor: async () => undefined, setIcon: async () => undefined, setTitle: async () => undefined },
     tabs: { query: async () => [], sendMessage: async () => undefined, update: async () => undefined },
     windows: { get: async () => Promise.reject(new Error('closed')), create: async (o: { url: string }) => (windows.push(o.url), { id: 1 }), update: async () => undefined },
     runtime: {
         getURL: (p: string) => p,
         getManifest: () => ({ version: '0.2.0' }),
-        onMessage: { addListener: () => undefined },
+        onMessage: on('message'),
         onInstalled: { addListener: () => undefined },
         onStartup: { addListener: () => undefined },
     },
@@ -309,6 +317,152 @@ describe('a prompt left unanswered through another absence', () => {
         expect(idleState).toHaveBeenLastCalledWith(600);
         expect(shown[LUNCH_ID].title).toBe('idle_title 17unit_hour 29unit_minute');
         expect(local.idlePrompt).toMatchObject({ seconds: 1049 * 60, thresholdSeconds: 600 });
+    });
+});
+
+describe('the popup shows idle time nobody has answered for (a notification is easy to miss)', () => {
+    // 16 December 2026: ten minutes without input put up a small prompt that
+    // was never answered; the night after it was added to the same question.
+    const ten = { ...pending, pending: false, idle_since: '2026-09-22T09:34:25+00:00', idle_seconds: 600 };
+    const night = { ...ten, pending: true, absences: 2, idle_seconds: 600 + 29838 };
+    const ID = `zebu-idle-${Date.parse('2026-09-22T09:34:25Z')}`;
+    type Prompt = { id: string; minutes: number; seconds: number } | null;
+
+    test('with the old notification still listed, it gets the full total and so does the notification', async () => {
+        idleState.mockResolvedValue(ten);
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[ID].title).toBe('idle_title 10unit_minute');
+
+        idleState.mockResolvedValue(night);
+        const prompt = await ask<Prompt>({ type: 'idle:get' });
+        expect(prompt).toMatchObject({ id: ID, minutes: 507, seconds: 30438 });
+        expect(shown[ID].title).toBe('idle_title 8unit_hour 27unit_minute');
+        expect(idleTimer).not.toHaveBeenCalled();
+    });
+
+    test('with no notification on screen, it still gets the question, and none is put up for it', async () => {
+        idleState.mockResolvedValue(night);
+        const prompt = await ask<Prompt>({ type: 'idle:get' });
+        expect(prompt).toMatchObject({ id: ID, minutes: 507 });
+        expect(shown[ID]).toBeUndefined();
+        expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438, thresholdSeconds: 600 });
+        expect(idleState).toHaveBeenLastCalledWith(600);
+        // the toolbar icon is marked until the question is answered
+        const { refresh } = await import('../src/background');
+        pulseToken = 'tok-4';
+        await refresh(true);
+        await settle();
+        expect(badgeText).toBe('!');
+    });
+
+    test('an answer from the popup goes to the server with the total it showed, and the question goes', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+
+        idleTimer.mockResolvedValue({ applied: true, entry: running, idle: { started_at: night.idle_since, ended_at: '2026-09-22T18:15:43+00:00', minutes: 507 } });
+        idleState.mockResolvedValue({ ...pending, idle_since: '2026-09-22T18:15:43+00:00', idle_seconds: 4 });
+        const after = await ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_keep' });
+
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_keep', entry_id: '01K-A', idle_seconds: 30438, threshold_seconds: 600 }));
+        expect(after).toBeNull();
+        expect(local.idlePrompt).toBeUndefined();
+        await settle();
+        // back to the clock (in this test, its text fallback): the mark is gone
+        expect(badgeText).not.toBe('!');
+    });
+
+    test('the answer is to the total the popup showed, even when the stored question grew meanwhile', async () => {
+        idleState.mockResolvedValue(ten);
+        const first = await ask<Prompt>({ type: 'idle:get' });
+        expect(first).toMatchObject({ id: ID, seconds: 600 });
+        // the worker learns of the night before the click arrives
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        expect(local.idlePrompt).toMatchObject({ seconds: 30438 });
+
+        idleTimer.mockResolvedValue({ applied: false, stale: true, entry: running, idle: null });
+        await ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_keep', seconds: 600, thresholdSeconds: 600 });
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ idle_seconds: 600, threshold_seconds: 600 }));
+    });
+
+    test('an answer that does not reach the server leaves the question standing', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockRejectedValue(new ApiError('offline', 0));
+        await expect(ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_stop', seconds: 30438, thresholdSeconds: 600 })).rejects.toThrow();
+        expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438 });
+    });
+
+    test('a failed answer puts a notification that was up back up, with its choices', async () => {
+        idleState.mockResolvedValue(night);
+        listeners.idle('active' as never);
+        await settle();
+        expect(shown[ID]).toBeDefined();
+        const { ApiError } = await import('../src/api');
+        idleTimer.mockRejectedValue(new ApiError('offline', 0));
+        await expect(ask<Prompt>({ type: 'idle:answer', id: ID, action: 'discard_stop', seconds: 30438, thresholdSeconds: 600 })).rejects.toThrow();
+        expect(local.idlePrompt).toMatchObject({ id: ID, seconds: 30438 });
+        expect(shown[ID].title).toBe('idle_title 8unit_hour 27unit_minute');
+    });
+
+    test('a slow answer to the popup does not replace a question that went up meanwhile', async () => {
+        // the popup asks with nothing stored; before the server answers,
+        // another timer's notification takes the place
+        let answer: (state: object) => void = () => undefined;
+        idleState.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+        const asked = ask<Prompt>({ type: 'idle:get' });
+        await settle();
+        const newer = { id: 'zebu-idle-newer', entryId: '01K-B', timerStartedAt: '2026-09-22T12:00:00+00:00', since: '2026-09-22T12:05:00+00:00', minutes: 20, seconds: 1200, thresholdSeconds: 600 };
+        local.idlePrompt = newer;
+        answer(night);
+        expect(await asked).toMatchObject({ id: 'zebu-idle-newer' });
+        expect(local.idlePrompt).toBe(newer);
+    });
+
+    test('with idle detection off, the toolbar icon carries no mark for a question kept from before', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        const before = local.settings;
+        local.settings = { ...(before as object), idleEnabled: false };
+        try {
+            const { refresh } = await import('../src/background');
+            pulseToken = 'tok-5';
+            await refresh(true);
+            await settle();
+            // one more minute on the clock redraws the icon
+            expect(badgeText).not.toBe('!');
+        } finally {
+            local.settings = before;
+        }
+    });
+
+    test('answered on another device meanwhile: the popup gets nothing and the stored question goes', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        idleState.mockResolvedValue({ ...pending, idle_since: '2026-09-22T18:15:43+00:00', idle_seconds: 4 });
+        expect(await ask<Prompt>({ type: 'idle:get' })).toBeNull();
+        expect(local.idlePrompt).toBeUndefined();
+    });
+
+    test('with the server out of reach, it shows what was last known', async () => {
+        idleState.mockResolvedValue(night);
+        await ask<Prompt>({ type: 'idle:get' });
+        const { ApiError } = await import('../src/api');
+        idleState.mockRejectedValue(new ApiError('offline', 0));
+        expect(await ask<Prompt>({ type: 'idle:get' })).toMatchObject({ id: ID, minutes: 507 });
+    });
+
+    test('with idle detection off, it asks nothing', async () => {
+        const before = local.settings;
+        local.settings = { ...(before as object), idleEnabled: false };
+        try {
+            expect(await ask<Prompt>({ type: 'idle:get' })).toBeNull();
+            expect(idleState).not.toHaveBeenCalled();
+        } finally {
+            local.settings = before;
+        }
     });
 });
 

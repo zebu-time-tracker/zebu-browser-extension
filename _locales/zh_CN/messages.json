@@ -364,6 +364,17 @@
             }
         }
     },
+    "idle_new_entry": {
+        "message": "将 $1 添加为新条目",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            }
+        }
+    },
+    "idle_keep": {
+        "message": "忽略"
+    },
     "options_idle_heading": {
         "message": "闲置检测"
     },

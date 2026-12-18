@@ -220,6 +220,8 @@ const IDLE_ICON = {
 };
 /** What the icon last showed, so a pulse every two seconds redraws nothing; 'unset' so the first call always applies. */
 let shownClock = "unset";
+/** The badge behind the "!" that says idle time is waiting for an answer. */
+const IDLE_AMBER = "#d97706";
 
 /**
  * The toolbar icon is the running timer's clock (board #268): hours over
@@ -232,7 +234,12 @@ async function badge(running: Entry | null): Promise<void> {
   const minutes = running
     ? Math.round(elapsedMinutes(running, Date.now() - cache.skewMs))
     : null;
-  const key = running ? `${running.id}:${minutes}` : "";
+  // Idle time nobody has answered for: a mark on the icon until it is
+  // answered, because the notification can be missed or leave the screen.
+  // Not with idle detection off: the popup then offers no way to answer.
+  const asking = running && (await getSettings()).idleEnabled ? await storedPrompt() : null;
+  const ask = asking && asking.entryId === running?.id ? asking : null;
+  const key = running ? `${running.id}:${minutes}:${ask ? ask.minutes : ""}` : "";
   if (key === shownClock) return;
   shownClock = key;
   if (!running || minutes === null) {
@@ -249,8 +256,13 @@ async function badge(running: Entry | null): Promise<void> {
     await chrome.action.setBadgeText({ text: formatMinutes(minutes) });
     await chrome.action.setBadgeBackgroundColor({ color: CLOCK_GREEN });
   }
+  if (ask) {
+    await chrome.action.setBadgeText({ text: "!" });
+    await chrome.action.setBadgeBackgroundColor({ color: IDLE_AMBER });
+  }
+  const title = `${[running.project, running.task].filter(Boolean).join(", ") || "Zebu"}, ${formatMinutes(minutes)}`;
   await chrome.action.setTitle({
-    title: `${[running.project, running.task].filter(Boolean).join(", ") || "Zebu"}, ${formatMinutes(minutes)}`,
+    title: ask ? `${t("idle_title", idleSpan(ask.minutes))}\n${title}` : title,
   });
 }
 
@@ -427,6 +439,11 @@ chrome.runtime.onMessage.addListener(
         }
         case "timer:resume-last":
           return resumeLast();
+        case "idle:get":
+          return idleForPopup();
+        case "idle:answer":
+          await answerPrompt(message.id, message.action, { seconds: message.seconds, thresholdSeconds: message.thresholdSeconds });
+          return idleForPopup();
         case "summary:get":
           return api.summary();
         case "entry:add": {
@@ -623,6 +640,31 @@ async function storedPrompt(): Promise<IdlePrompt | null> {
   return ((await chrome.storage.local.get(PROMPT))[PROMPT] as IdlePrompt | undefined) ?? null;
 }
 
+/** An absence as the prompt words it: "8h 27m". */
+const idleSpan = (minutes: number): string =>
+  formatDurationHuman(minutes, {
+    hour: t("unit_hour"),
+    minute: t("unit_minute"),
+    day: t("unit_day"),
+    week: t("unit_week"),
+  });
+
+/** The notifications on screen, or still in the desktop's notification list. */
+const notificationsShown = (): Promise<object> =>
+  hasNotifications()
+    ? new Promise<object>((resolve) =>
+        chrome.notifications.getAll((all) => resolve(all ?? {})),
+      ).catch(() => ({}))
+    : Promise.resolve({});
+
+/** Keep the question, and mark the toolbar icon with it. */
+async function storePrompt(prompt: IdlePrompt): Promise<void> {
+  await chrome.storage.local.set({ [PROMPT]: prompt });
+  // The mark is an extra: when it cannot be drawn, the caller still goes on
+  // (a notification with the old total must still be replaced).
+  await badge(cache.running).catch(() => undefined);
+}
+
 async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
   const open = await storedPrompt();
   if (open?.id === prompt.id) {
@@ -630,20 +672,13 @@ async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
     // up again. With a total that has grown (the person went away again
     // before answering), it is replaced: creating a notification under an
     // id that is showing takes the old one down first.
-    const shown = await new Promise<object>((resolve) =>
-      chrome.notifications.getAll((all) => resolve(all ?? {})),
-    ).catch(() => ({}));
+    const shown = await notificationsShown();
     if (prompt.id in shown && !promptOutdated(open, prompt)) return;
   } else if (open) {
     await forgetPrompt(open.id);
   }
-  await chrome.storage.local.set({ [PROMPT]: prompt });
-  const span = formatDurationHuman(prompt.minutes, {
-    hour: t("unit_hour"),
-    minute: t("unit_minute"),
-    day: t("unit_day"),
-    week: t("unit_week"),
-  });
+  await storePrompt(prompt);
+  const span = idleSpan(prompt.minutes);
   const running = cache.running?.id === prompt.entryId ? cache.running : null;
   await chrome.notifications.create(
     prompt.id,
@@ -673,21 +708,70 @@ async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
 async function forgetPrompt(id: string): Promise<void> {
   const open = await storedPrompt();
   if (open?.id === id) await chrome.storage.local.remove(PROMPT);
-  await chrome.notifications.clear(id);
+  if (hasNotifications()) await chrome.notifications.clear(id);
+  await badge(cache.running);
+}
+
+/**
+ * The idle time nobody has answered for, for the popup. The notification is
+ * easy to miss: on macOS it leaves the screen after a few seconds, and it
+ * can arrive while the screen is locked. So the popup shows the same
+ * question, asked afresh each time it opens: it never says less than is
+ * pending, and it goes once the question was answered on another device.
+ * A notification still up with an older total is brought up to date too.
+ */
+async function idleForPopup(): Promise<IdlePrompt | null> {
+  const settings = await getSettings();
+  if (!hasIdle() || !settings.idleEnabled || !settings.workspace || !settings.token) return null;
+  const open = await storedPrompt();
+  const threshold = open?.thresholdSeconds ?? thresholdSeconds(settings.idleMinutes);
+  let state: IdleState;
+  try {
+    state = await api.idleState(threshold);
+  } catch (e) {
+    // Unreachable: what was last known. A workspace without the idle route has nothing to ask.
+    return e instanceof ApiError && e.status === 0 ? open : null;
+  }
+  // While the server was asked, the question changed (answered, or another
+  // timer's notification went up): that one is newer than this answer.
+  const now = await storedPrompt();
+  if ((now?.id ?? null) !== (open?.id ?? null)) return now;
+  const fresh = idlePrompt(state, threshold / 60);
+  if (!fresh) {
+    if (open) await forgetPrompt(open.id);
+    return null;
+  }
+  if (fresh.id in (await notificationsShown())) {
+    await showIdlePrompt(fresh); // replaces it only when its total is out of date
+  } else {
+    if (open && open.id !== fresh.id) await forgetPrompt(open.id);
+    if (!open || open.id !== fresh.id || promptOutdated(open, fresh)) await storePrompt(fresh);
+  }
+  return (await storedPrompt()) ?? fresh;
 }
 
 /** Answer the prompt `id` with `action`; a new entry opens the form with the removed stretch. */
-async function answerPrompt(id: string, action: IdleAction): Promise<void> {
+async function answerPrompt(
+  id: string,
+  action: IdleAction,
+  shown: { seconds?: number; thresholdSeconds?: number } = {},
+): Promise<void> {
   const prompt = await storedPrompt();
   if (!prompt || prompt.id !== id) return;
+  // The popup says which total it showed: the stored prompt may have grown
+  // under the same id between the click and here, and the answer is to
+  // what was read. The server refuses a total that is out of date.
+  const seconds = shown.seconds ?? prompt.seconds;
+  const threshold = shown.thresholdSeconds ?? prompt.thresholdSeconds;
+  const listed = id in (await notificationsShown());
   await forgetPrompt(id);
   try {
     const answer = await api.idleTimer({
       idle_started_at: prompt.since,
       action,
       entry_id: prompt.entryId,
-      ...(prompt.thresholdSeconds === undefined ? {} : { threshold_seconds: prompt.thresholdSeconds }),
-      ...(prompt.seconds === undefined ? {} : { idle_seconds: prompt.seconds }),
+      ...(threshold === undefined ? {} : { threshold_seconds: threshold }),
+      ...(seconds === undefined ? {} : { idle_seconds: seconds }),
     });
     // More is pending than this prompt said (it was left on screen through
     // another absence): nothing was changed. Show what there is to ask now.
@@ -707,6 +791,15 @@ async function answerPrompt(id: string, action: IdleAction): Promise<void> {
       await setPendingIssue(null);
       await openTimerWindow(idlePrefillQuery(prefill));
     }
+  } catch (e) {
+    // The answer did not reach the server: the question stands, so it is
+    // kept (the popup and the toolbar mark show it) for another try.
+    // A notification that was up goes back up with its choices.
+    if (!(await storedPrompt())) {
+      await storePrompt(prompt);
+      if (listed) await showIdlePrompt(prompt).catch(() => undefined);
+    }
+    throw e;
   } finally {
     await changed();
   }

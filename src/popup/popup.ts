@@ -11,7 +11,7 @@ import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '.
 import { elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration } from '../duration';
 import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutKeys } from '../entryForm';
 import { budgetLevel, formatHoursShort } from '../entryStats';
-import { readIdlePrefill } from '../idle';
+import { readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
 import { lastTimerFor, lastTimerIsOnlyEntry, resumeLabelKey, resumeWork, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
@@ -46,6 +46,10 @@ let view: 'main' | 'insights' = 'main';
 let selectedDate = toDateString(new Date());
 let sheet: WeekSheet = { entries: [], weekStart: '', weekLocked: false, projectStats: {} };
 let errorMessage = '';
+/** Idle time nobody has answered for, shown above the day until it is answered (the notification is easy to miss). */
+let idle: IdlePrompt | null = null;
+/** Why the last answer to it did not go through; kept here so a redraw does not lose it. */
+let idleError = '';
 /** A sign-in started on the options page and still waiting for approval. */
 let connecting: Connecting | null = null;
 let formOpen = false;
@@ -130,10 +134,28 @@ async function loadLocal(): Promise<void> {
         .slice(0, 8);
 }
 
+/** What the service worker last kept as the open idle question: there at once, before the server is asked. */
+const storedIdle = async (): Promise<IdlePrompt | null> => ((await chrome.storage.local.get('idlePrompt')).idlePrompt as IdlePrompt | undefined) ?? null;
+
+/**
+ * Ask for the idle time nobody has answered for. The service worker asks the
+ * server, so the total is never less than is pending. Not in the detached
+ * window: that one is the entry form.
+ */
+async function loadIdle(): Promise<void> {
+    if (isWindow || !state.connected || !state.running) {
+        idle = null;
+        return;
+    }
+    idle = await call<IdlePrompt | null>({ type: 'idle:get' }).catch(() => idle);
+    if (!idle) idleError = '';
+}
+
 async function reload(): Promise<void> {
     state = await call<State>({ type: 'state:get' });
     if (state.connected) await loadSheet();
     await loadLocal();
+    await loadIdle();
 }
 
 const closeOverlays = () => {
@@ -312,6 +334,60 @@ function resumeBar(): HTMLElement | '' {
     return button;
 }
 
+/** Whether the running timer has its own row in the day that is shown. */
+const runningRowShown = (): boolean => !!state.running && sheet.entries.some((e) => e.id === state.running!.id && e.date === selectedDate);
+
+/**
+ * Idle time nobody has answered for, with the notification's choices. It
+ * stays until one is picked: here, in the notification or on another device.
+ * It is part of the running timer: inside its row (`inRow`, where the row
+ * already says which timer it is), or under the banner that stands in for
+ * the row while another day is shown.
+ */
+function idleAsk(inRow: boolean): HTMLElement | '' {
+    const ask = idle;
+    const r = state.running;
+    // switched off in Settings: no question, though the worker keeps it for when it is switched on again
+    if (!ask || !r || ask.entryId !== r.id || !settings.idleEnabled) return '';
+    if (!inRow && runningRowShown()) return '';
+    const span = formatDurationHuman(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
+    const error = el('p', { class: 'error', text: idleError });
+    const buttons: HTMLButtonElement[] = [];
+    const choice = (className: string, label: string, action: IdleAction): HTMLButtonElement => {
+        const button = el('button', { type: 'button', class: className, text: label });
+        buttons.push(button);
+        button.addEventListener('click', async () => {
+            buttons.forEach((b) => (b.disabled = true));
+            try {
+                // with the total shown here: the answer is to what was read. A
+                // question kept by an older version has whole minutes only.
+                await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds ?? ask.minutes * 60, thresholdSeconds: ask.thresholdSeconds });
+                idleError = '';
+                await reload();
+                // an entry form opened meanwhile keeps what was typed in it
+                if (!formOpen) closeOverlays();
+            } catch (e) {
+                // the question stands: show why, and ask again what there is to answer
+                idleError = errorText(e);
+                await loadIdle().catch(() => undefined);
+            }
+            if (!formOpen) render();
+        });
+        return button;
+    };
+    return el('section', { class: `idle-ask${inRow ? ' in-row' : ''}`, role: 'alert' }, [
+        el('p', { class: 'idle-ask-title', text: t('idle_title', span) }),
+        inRow ? '' : el('p', { class: 'idle-ask-text', text: r.project ? t('idle_message', r.project) : t('idle_message_plain') }),
+        el('div', { class: 'idle-ask-actions' }, [
+            choice('btn-primary', t('idle_remove_keep', span), 'discard_keep'),
+            choice('btn-outline', t('idle_remove_stop', span), 'discard_stop'),
+            choice('btn-outline', t('idle_new_entry', span), 'discard_new_entry'),
+            choice('link idle-ask-keep', t('idle_keep'), 'keep'),
+        ]),
+        error,
+    ]);
+}
+
 /** A timer running on a day other than the one shown, pinned above the list as a jump target. */
 function runningElsewhere(): HTMLElement | '' {
     const r = state.running;
@@ -426,8 +502,11 @@ function entryRow(entry: Entry): HTMLElement {
         children.push(play);
     }
     if (entry.locked) children.push(el('span', { class: 'entry-lock', title: t('popup_invoiced'), text: '🔒' }));
+    // idle time nobody has answered for is part of the running timer: its clock includes it
+    const asking = running ? idleAsk(true) : '';
+    if (asking) children.push(asking);
 
-    const row = el('div', { class: `entry${running ? ' running' : ''}`, 'data-entry': entry.id }, children);
+    const row = el('div', { class: `entry${running ? ' running' : ''}${asking ? ' asking' : ''}`, 'data-entry': entry.id }, children);
     if (flash?.id === entry.id) {
         // a redraw mid-fade picks the fade up where it was rather than restarting it
         row.classList.add('flash');
@@ -1041,7 +1120,7 @@ function renderMain(): void {
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), resumeBar(), runningElsewhere(), entriesList(), footer());
+        main.append(weekStrip(), resumeBar(), runningElsewhere(), idleAsk(false), entriesList(), footer());
         if (confirmNewDay) main.append(newDaySheet());
         if (formOpen) main.append(entrySheet());
         if (presetsOpen && !sheet.weekLocked) {
@@ -1104,6 +1183,7 @@ function watchTimer(): void {
             state = next;
             if (!changed) return watchTimer();
             if (state.connected) await loadSheet();
+            await loadIdle();
             last = lastTimerFor(await getLastTimer(), workspace());
             // Never redraw over the sheet: it holds what the user is half way through typing.
             if (formOpen) watchTimer();
@@ -1153,6 +1233,11 @@ window.addEventListener('focus', () => void catchUpToday());
 // The sign-in finishes on the options page: follow it here, so an open popup
 // moves from "waiting" to the timers (or back to the field) by itself.
 chrome.storage.onChanged.addListener((changes, area) => {
+    // The idle question came, grew or was answered (in the notification, or on another device).
+    if (area === 'local' && 'idlePrompt' in changes && !isWindow) {
+        idle = (changes.idlePrompt.newValue as IdlePrompt | undefined) ?? null;
+        if (!formOpen) render();
+    }
     if (area === 'session' && 'connecting' in changes) {
         void getConnecting().then(async (next) => {
             connecting = next;
@@ -1179,8 +1264,13 @@ chrome.storage.onChanged.addListener((changes, area) => {
         // issue is what is already running, in which case the day view shows
         // it so it can be stopped.
         if (isWindow && state.connected && !(issue && state.running && entryMatchesIssue(state.running.notes, issue))) formOpen = true;
+        // What the worker last knew is shown at once; the server's answer follows.
+        if (!isWindow && state.running) idle = await storedIdle().catch(() => null);
     } catch (e) {
         errorMessage = errorText(e);
     }
     render();
+    const shown = idle;
+    await loadIdle();
+    if (idle !== shown && (idle?.id !== shown?.id || idle?.minutes !== shown?.minutes) && !formOpen) render();
 })();
