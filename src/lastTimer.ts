@@ -67,7 +67,7 @@ export const resumeLabelKey = (last: Pick<LastTimer, 'date'>, today: string): 'p
     last.date === today ? 'popup_resume' : 'popup_start_new_timer';
 
 /**
- * The bar's project line, "Project · Task" (board #411); the client sits
+ * The bar's project line, "Project, Task" (board #411); the client sits
  * above it on its own line, as on an entry row.
  */
 /**
@@ -77,4 +77,4 @@ export const resumeLabelKey = (last: Pick<LastTimer, 'date'>, today: string): 'p
 export const lastTimerIsOnlyEntry = (last: Pick<LastTimer, 'entry_id' | 'date'>, dayEntries: Pick<Entry, 'id'>[], shownDate: string): boolean =>
     last.date === shownDate && dayEntries.length === 1 && dayEntries[0].id === last.entry_id;
 
-export const resumeWork = (last: Pick<LastTimer, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(' · ');
+export const resumeWork = (last: Pick<LastTimer, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');

@@ -260,7 +260,7 @@ async function badge(running: Entry | null): Promise<void> {
     await chrome.action.setBadgeText({ text: "!" });
     await chrome.action.setBadgeBackgroundColor({ color: IDLE_AMBER });
   }
-  const title = `${[running.project, running.task].filter(Boolean).join(" · ") || "Zebu"} · ${formatMinutes(minutes)}`;
+  const title = `${[running.project, running.task].filter(Boolean).join(", ") || "Zebu"}, ${formatMinutes(minutes)}`;
   await chrome.action.setTitle({
     title: ask ? `${t("idle_title", idleSpan(ask.minutes))}\n${title}` : title,
   });

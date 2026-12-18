@@ -423,7 +423,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "每日时长 · $1",
+        "message": "每日时长，$1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -455,7 +455,7 @@
         "message": "下一周"
     },
     "summary_hours_per_month": {
-        "message": "每月时长 · $1",
+        "message": "每月时长，$1",
         "placeholders": {
             "1": {
                 "content": "$1"

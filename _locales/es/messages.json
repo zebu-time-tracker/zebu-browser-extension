@@ -423,7 +423,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "Horas por día · $1",
+        "message": "Horas por día, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -455,7 +455,7 @@
         "message": "Semana siguiente"
     },
     "summary_hours_per_month": {
-        "message": "Horas por mes · $1",
+        "message": "Horas por mes, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
