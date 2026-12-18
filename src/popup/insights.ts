@@ -21,6 +21,8 @@ export interface InsightsDeps {
 
 export interface Insights {
     el: HTMLElement;
+    /** Fetch the figures again now: the timer started, stopped or changed, so the banked figures moved. */
+    reload: () => void;
     destroy: () => void;
 }
 
@@ -121,6 +123,7 @@ export function insightsPanel(deps: InsightsDeps): Insights {
 
     return {
         el: root,
+        reload: () => void load(),
         destroy: () => {
             alive = false;
             window.clearInterval(refresh);

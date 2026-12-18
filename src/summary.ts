@@ -27,8 +27,13 @@ export function liveSummary(summary: Summary, running: Entry | null, today: stri
     const [ry, rm, rd] = running.date.split('-').map(Number);
     const [ty, tm] = today.split('-').map(Number);
     const live: Summary = { ...summary, month_by_day: [...summary.month_by_day], year_by_month: [...summary.year_by_month] };
+    // A timer left running over midnight belongs to the day it is dated: its
+    // stretch counts in yesterday, last week or last month, as the server has it.
     if (running.date === today) live.today += extra;
+    else if (running.date === shiftDate(today, -1)) live.yesterday += extra;
     if (mondayOf(running.date) === mondayOf(today)) live.this_week += extra;
+    else if (mondayOf(running.date) === shiftDate(mondayOf(today), -7)) live.last_week += extra;
+    if (ry * 12 + rm === ty * 12 + tm - 1) live.last_month += extra;
     if (ry === ty && rm === tm) {
         live.this_month += extra;
         if (running.is_billable) live.uninvoiced_minutes += extra;

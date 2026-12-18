@@ -1185,6 +1185,9 @@ function watchTimer(): void {
             if (!changed) return watchTimer();
             if (state.connected) await loadSheet();
             await loadIdle();
+            // The banked figures moved with the timer: without this, Insights would show
+            // the old ones with nothing running on top until its next refresh.
+            insights?.reload();
             last = lastTimerFor(await getLastTimer(), workspace());
             // Never redraw over the sheet: it holds what the user is half way through typing.
             if (formOpen) watchTimer();

@@ -11,7 +11,8 @@ test('formatMinutes is clock style h:mm', () => {
     // A correction keeps its sign, so the rows of a day add up to its total.
     expect(formatMinutes(-3)).toBe('\u22120:03');
     expect(formatMinutes(-90)).toBe('\u22121:30');
-    expect(formatMinutes(-0.4)).toBe('0:00');
+    // A day's total of a correction and a clock still running: −30 + 0.5.
+    expect(formatMinutes(-29.5)).toBe('\u22120:30');
 });
 
 test('parseDuration accepts h:mm, decimal hours and Nm', () => {
