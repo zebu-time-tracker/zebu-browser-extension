@@ -498,6 +498,19 @@ textarea:focus {
 .entry:hover .entry-stats-dim {
     opacity: 1;
 }
+/* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
+.entry-stats-dim + .budget-pill {
+    margin-left: 8px;
+}
+/* the task after the project on the Resume bar: lighter and set apart */
+.entry-task {
+    margin-left: 6px;
+    font-weight: 400;
+    color: var(--muted);
+}
+.entry-task.lone {
+    margin-left: 0;
+}
 .budget-pill {
     display: inline-block;
 }

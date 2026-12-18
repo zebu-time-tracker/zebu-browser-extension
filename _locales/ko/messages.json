@@ -412,7 +412,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "일별 시간 · $1",
+        "message": "일별 시간, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -444,7 +444,7 @@
         "message": "다음 주"
     },
     "summary_hours_per_month": {
-        "message": "월별 시간 · $1",
+        "message": "월별 시간, $1",
         "placeholders": {
             "1": {
                 "content": "$1"

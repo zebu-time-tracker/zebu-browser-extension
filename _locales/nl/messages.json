@@ -412,7 +412,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "Uren per dag · $1",
+        "message": "Uren per dag, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -444,7 +444,7 @@
         "message": "Volgende week"
     },
     "summary_hours_per_month": {
-        "message": "Uren per maand · $1",
+        "message": "Uren per maand, $1",
         "placeholders": {
             "1": {
                 "content": "$1"

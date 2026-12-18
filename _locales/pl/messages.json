@@ -412,7 +412,7 @@
         }
     },
     "summary_hours_per_day": {
-        "message": "Godziny dziennie · $1",
+        "message": "Godziny dziennie, $1",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -444,7 +444,7 @@
         "message": "Następny tydzień"
     },
     "summary_hours_per_month": {
-        "message": "Godziny miesięcznie · $1",
+        "message": "Godziny miesięcznie, $1",
         "placeholders": {
             "1": {
                 "content": "$1"

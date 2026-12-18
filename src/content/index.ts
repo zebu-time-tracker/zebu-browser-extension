@@ -40,7 +40,7 @@ function render(): void {
         label.textContent = t('button_connect');
         button.title = t('button_connect_title');
     } else if (running) {
-        label.textContent = `${elapsed(running.timer_started_at!, running.minutes)} · ${t('button_stop')}`;
+        label.textContent = `${elapsed(running.timer_started_at!, running.minutes)}\u2002${t('button_stop')}`;
         button.title = t('button_stop_title', running.project ?? '');
     } else {
         label.textContent = otherRunning ? t('button_switch') : t('button_track');

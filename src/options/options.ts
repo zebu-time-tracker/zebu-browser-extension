@@ -151,7 +151,7 @@ function sitesCard(settings: Settings): HTMLElement {
                 await chrome.permissions.remove({ origins: [`${site.origin}/*`] }).catch(() => undefined);
                 renderList();
             });
-            list.append(el('li', {}, [el('span', { text: `${site.origin} · ${ADAPTERS.find((a) => a.id === site.adapter)?.label ?? site.adapter}` }), remove]));
+            list.append(el('li', {}, [el('span', { text: `${site.origin} (${ADAPTERS.find((a) => a.id === site.adapter)?.label ?? site.adapter})` }), remove]));
         }
     };
 
