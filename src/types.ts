@@ -30,6 +30,8 @@ export interface ProjectStats {
     total_minutes: number;
     uninvoiced_minutes: number;
     budget_pct: number | null;
+    /** Set when the minutes include running timers (no ?banked=1): nothing is added on top. */
+    live_included?: boolean;
 }
 
 /** Mirrors the Zebu API's time entry. */
@@ -110,7 +112,7 @@ export interface Summary {
     uninvoiced_amounts: Record<string, number>;
     uninvoiced_total: number;
     base_currency: string;
-    /** Since board #120 the figures include the running timer's elapsed time, and say so. */
+    /** Set when the figures include the running timer's elapsed time (no ?banked=1): nothing is added on top. */
     live_included?: boolean;
 }
 

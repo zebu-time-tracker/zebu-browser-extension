@@ -72,3 +72,9 @@ test('a timer left running from last month only lands where it belongs', () => {
 test('non-billable time never adds to the uninvoiced figure', () => {
     expect(liveSummary(base(), running(TODAY, false), TODAY, now(TODAY)).uninvoiced_minutes).toBe(10);
 });
+
+test('figures that hold the running time already get nothing added: the timer is not counted twice', () => {
+    // GET /api/summary without ?banked=1 adds the running stretch on the server and says so.
+    const s = { ...base(), today: 80, live_included: true };
+    expect(liveSummary(s, running(TODAY), TODAY, now(TODAY))).toBe(s);
+});

@@ -15,9 +15,13 @@ export const mondayOf = (date: string): string => {
  * `summary` plus what `running` has accrued beyond the stored minutes the
  * server already summed, in every total the timer belongs to. `today` is the
  * local date; `now` is the server's clock.
+ *
+ * The figures must be the banked ones (GET /api/summary?banked=1). A summary
+ * marked `live_included` holds the running time already and is left as it is:
+ * adding it again showed the running timer twice.
  */
 export function liveSummary(summary: Summary, running: Entry | null, today: string, now: number): Summary {
-    if (!running) return summary;
+    if (!running || summary.live_included) return summary;
     const extra = Math.max(0, elapsedMinutes(running, now) - running.minutes);
     if (!extra) return summary;
     const [ry, rm, rd] = running.date.split('-').map(Number);

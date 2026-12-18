@@ -1,10 +1,17 @@
 // Durations as the popup shows and reads them, the same rules as the desktop
 // app's src/duration.ts (board #267). Pure functions, unit-tested.
 
-/** Clock-style "h:mm" — entry rows and the day total. */
+/**
+ * Clock-style "h:mm" — entry rows and the day total.
+ *
+ * A running clock shows the whole minutes that have passed, never the nearest
+ * one: the server, the web app and the desktop app do the same, so the same
+ * timer reads the same everywhere. A correction is negative and keeps its
+ * sign ("−0:30"), as in the web app, so a day's rows add up to its total.
+ */
 export function formatMinutes(minutes: number): string {
-    const m = Math.max(0, Math.round(minutes));
-    return `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+    const m = Math.floor(Math.abs(minutes));
+    return `${minutes < 0 && m > 0 ? '\u2212' : ''}${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 }
 
 // A number of hours: "1", "1.5", "1,5", ".5".
@@ -77,7 +84,8 @@ const WEEK = 7 * DAY;
  * come from the locale.
  */
 export function formatDurationHuman(minutes: number, units: DurationUnits): string {
-    const total = Math.max(0, Math.round(minutes));
+    // Whole minutes passed, as formatMinutes: 4 h 59 min 40 s is "4h 59m", not "5h".
+    const total = Math.max(0, Math.floor(minutes));
     const pair = (big: number, bigUnit: string, small: number, smallUnit: string) => (small > 0 ? `${big}${bigUnit} ${small}${smallUnit}` : `${big}${bigUnit}`);
 
     if (total >= WEEK) return pair(Math.floor(total / WEEK), units.week, Math.floor((total % WEEK) / DAY), units.day);

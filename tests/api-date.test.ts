@@ -25,5 +25,19 @@ test('the default timesheet date is the local day, not the UTC one', async () =>
     const { api } = await import('../src/api');
     await api.timesheet();
 
-    expect(fetch).toHaveBeenCalledWith('https://studio.zebu.work/api/timesheet?date=2026-10-19', expect.anything());
+    expect(fetch).toHaveBeenCalledWith('https://studio.zebu.work/api/timesheet?date=2026-10-19&banked=1', expect.anything());
+});
+
+test('every request names the device time zone, so "today" is the person\'s day and not the UTC one', async () => {
+    vi.stubEnv('TZ', 'Europe/Berlin');
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+
+    const { api } = await import('../src/api');
+    await api.summary();
+
+    const [url, init] = fetch.mock.calls[0];
+    // Banked figures: the popup adds the running stretch itself.
+    expect(url).toBe('https://studio.zebu.work/api/summary?banked=1');
+    expect((init.headers as Record<string, string>)['X-Timezone']).toBe('Europe/Berlin');
 });

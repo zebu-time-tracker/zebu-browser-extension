@@ -231,8 +231,9 @@ const IDLE_AMBER = "#d97706";
  * cannot draw the clock.
  */
 async function badge(running: Entry | null): Promise<void> {
+  // Whole minutes passed, as the popup's clock shows them (formatMinutes).
   const minutes = running
-    ? Math.round(elapsedMinutes(running, Date.now() - cache.skewMs))
+    ? Math.floor(elapsedMinutes(running, Date.now() - cache.skewMs))
     : null;
   // Idle time nobody has answered for: a mark on the icon until it is
   // answered, because the notification can be missed or leave the screen.

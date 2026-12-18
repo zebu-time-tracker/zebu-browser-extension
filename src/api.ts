@@ -68,6 +68,19 @@ export class ApiError extends Error {
     }
 }
 
+/**
+ * The zone this device's clock is in, for a person whose profile says
+ * "automatic": without it the server takes "today" and "this week" from UTC.
+ */
+export function timeZoneHeader(): Record<string, string> {
+    try {
+        const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+        return zone ? { 'X-Timezone': zone } : {};
+    } catch {
+        return {};
+    }
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
     const settings = await getSettings();
     if (!settings.workspace || !settings.token) throw new ApiError('not connected', 401);
@@ -80,6 +93,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
                 Accept: 'application/json',
                 'Content-Type': 'application/json',
                 Authorization: `Bearer ${settings.token}`,
+                ...timeZoneHeader(),
             },
             body: body === undefined ? undefined : JSON.stringify(body),
         });
@@ -136,7 +150,9 @@ export const api = {
     /** Authorise this socket for a private channel with the bearer token (board #279), as the browser does with its session. */
     broadcastingAuth: (socketId: string, channelName: string) =>
         request<{ auth: string }>('POST', '/broadcasting/auth', { socket_id: socketId, channel_name: channelName }),
-    timesheet: (date = today()) => request<Timesheet>('GET', `/timesheet?date=${date}`),
+    // banked=1: stored minutes only. The popup adds the running stretch itself on
+    // each tick (statsFor, liveSummary); without it the server adds it too.
+    timesheet: (date = today()) => request<Timesheet>('GET', `/timesheet?date=${date}&banked=1`),
     /**
      * One aggregate query and about forty bytes: the version of the answer to
      * "which timer is active". Polled instead of refetching the timesheet, so
@@ -165,7 +181,7 @@ export const api = {
      */
     idleTimer: (payload: { idle_started_at: string; action: IdleAction; entry_id?: string; threshold_seconds?: number; idle_seconds?: number }) =>
         request<{ applied?: boolean; stale?: boolean; entry: Entry | null; idle?: IdleSpan | null }>('POST', '/timer/idle', payload),
-    summary: () => request<Summary>('GET', '/summary'),
+    summary: () => request<Summary>('GET', '/summary?banked=1'),
     // Finished blocks, the same calls the desktop makes (board #267). The
     // server refuses edits to locked entries and approved weeks.
     addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }) =>

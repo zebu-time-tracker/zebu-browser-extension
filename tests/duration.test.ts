@@ -5,8 +5,13 @@ test('formatMinutes is clock style h:mm', () => {
     expect(formatMinutes(5)).toBe('0:05');
     expect(formatMinutes(90)).toBe('1:30');
     expect(formatMinutes(38 * 60 + 12)).toBe('38:12');
-    expect(formatMinutes(89.7)).toBe('1:30');
-    expect(formatMinutes(-3)).toBe('0:00');
+    // Whole minutes passed, as the server, the web app and the desktop show a running clock.
+    expect(formatMinutes(89.7)).toBe('1:29');
+    expect(formatMinutes(0.99)).toBe('0:00');
+    // A correction keeps its sign, so the rows of a day add up to its total.
+    expect(formatMinutes(-3)).toBe('\u22120:03');
+    expect(formatMinutes(-90)).toBe('\u22121:30');
+    expect(formatMinutes(-0.4)).toBe('0:00');
 });
 
 test('parseDuration accepts h:mm, decimal hours and Nm', () => {
@@ -36,6 +41,8 @@ test('human totals step up through hours, days and weeks with the locale units',
     expect(formatDurationHuman(9 * 24 * 60 + 5 * 60, en)).toBe('1w 2d');
     expect(formatDurationHuman(45, en)).toBe('45m');
     expect(formatDurationHuman(0, en)).toBe('0m');
+    // Whole minutes passed: 4 h 59 min 40 s is not yet 5 h.
+    expect(formatDurationHuman(299.67, en)).toBe('4h 59m');
     expect(formatDurationHuman(3 * 60 + 12, { hour: '時間', minute: '分', day: '日', week: '週' })).toBe('3時間 12分');
 });
 

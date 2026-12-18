@@ -244,7 +244,8 @@ const statsFor = (entry: Entry): ProjectStats | null => {
     if (!stats) return null;
     const r = state.running;
     const extra = runningExtra();
-    if (!r || r.project_id !== entry.project_id || !extra) return stats;
+    // Stats marked live_included hold the running time already.
+    if (!r || r.project_id !== entry.project_id || !extra || stats.live_included) return stats;
     return { ...stats, total_minutes: stats.total_minutes + extra, uninvoiced_minutes: stats.uninvoiced_minutes + (r.is_billable ? extra : 0) };
 };
 
