@@ -244,7 +244,8 @@ const statsFor = (entry: Entry): ProjectStats | null => {
     if (!stats) return null;
     const r = state.running;
     const extra = runningExtra();
-    if (!r || r.project_id !== entry.project_id || !extra) return stats;
+    // Stats marked live_included hold the running time already.
+    if (!r || r.project_id !== entry.project_id || !extra || stats.live_included) return stats;
     return { ...stats, total_minutes: stats.total_minutes + extra, uninvoiced_minutes: stats.uninvoiced_minutes + (r.is_billable ? extra : 0) };
 };
 
@@ -1184,6 +1185,9 @@ function watchTimer(): void {
             if (!changed) return watchTimer();
             if (state.connected) await loadSheet();
             await loadIdle();
+            // The banked figures moved with the timer: without this, Insights would show
+            // the old ones with nothing running on top until its next refresh.
+            insights?.reload();
             last = lastTimerFor(await getLastTimer(), workspace());
             // Never redraw over the sheet: it holds what the user is half way through typing.
             if (formOpen) watchTimer();

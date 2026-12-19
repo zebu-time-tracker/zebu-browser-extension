@@ -72,3 +72,32 @@ test('a timer left running from last month only lands where it belongs', () => {
 test('non-billable time never adds to the uninvoiced figure', () => {
     expect(liveSummary(base(), running(TODAY, false), TODAY, now(TODAY)).uninvoiced_minutes).toBe(10);
 });
+
+test('figures that hold the running time already get nothing added: the timer is not counted twice', () => {
+    // GET /api/summary without ?banked=1 adds the running stretch on the server and says so.
+    const s = { ...base(), today: 80, live_included: true };
+    expect(liveSummary(s, running(TODAY), TODAY, now(TODAY))).toBe(s);
+});
+
+test('a timer left running since yesterday counts in yesterday, and in last week or last month when that is where its day is', () => {
+    // Friday 18 September: yesterday is in the same week and month.
+    const thursday = liveSummary(base(), running('2026-09-17'), TODAY, now('2026-09-17'));
+    expect(thursday.yesterday).toBe(20);
+    expect(thursday.today).toBe(60);
+    expect(thursday.this_week).toBe(120);
+    expect(thursday.last_week).toBe(0);
+
+    // Monday 14 September: yesterday was last week.
+    const sunday = liveSummary(base(), running('2026-09-13'), '2026-09-14', now('2026-09-13'));
+    expect(sunday.yesterday).toBe(20);
+    expect(sunday.this_week).toBe(100);
+    expect(sunday.last_week).toBe(20);
+
+    // Thursday 1 October: yesterday was last month. January looks back to December.
+    const september = liveSummary(base(), running('2026-09-30'), '2026-10-01', now('2026-09-30'));
+    expect(september.yesterday).toBe(20);
+    expect(september.this_month).toBe(200);
+    expect(september.last_month).toBe(20);
+    expect(liveSummary(base(), running('2026-12-31'), '2027-01-01', now('2026-12-31')).last_month).toBe(20);
+});
+
