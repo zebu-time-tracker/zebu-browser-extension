@@ -107,7 +107,7 @@ const settle = async () => {
     for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-await import('../src/background');
+const { CLOSE_GRACE_MS } = await import('../src/background');
 await settle();
 
 beforeEach(async () => {
@@ -216,10 +216,32 @@ describe('answering', () => {
         expect(windows).toEqual([]);
     });
 
+    // What the owner reported (2026-12-21, GNOME): "Stop and remove" left the
+    // timer running. GNOME closes a notification whose button was pressed and
+    // Chrome reports that close as the person's, so a "keep" raced the button's
+    // answer to the server, and the server takes whichever arrives first.
+    test.each([
+        ['button, then close', true],
+        ['close, then button', false],
+    ])('a button that also closes the notification is answered by the button alone (%s)', async (_, buttonFirst) => {
+        await comeBack();
+        idleTimer.mockResolvedValue({ applied: true, entry: running, idle: null });
+        if (buttonFirst) listeners.button(PROMPT_ID as never, 1 as never);
+        listeners.closed(PROMPT_ID as never, true as never);
+        if (!buttonFirst) listeners.button(PROMPT_ID as never, 1 as never);
+        await new Promise((r) => setTimeout(r, CLOSE_GRACE_MS + 50));
+        await settle();
+        expect(idleTimer).toHaveBeenCalledTimes(1);
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_stop' }));
+    });
+
     test('closing it keeps the time, and says so', async () => {
         await comeBack();
         idleTimer.mockResolvedValue({ applied: true, entry: running, idle: null });
         listeners.closed(PROMPT_ID as never, true as never);
+        await settle();
+        expect(idleTimer).not.toHaveBeenCalled(); // a button may still be on its way
+        await new Promise((r) => setTimeout(r, CLOSE_GRACE_MS + 50));
         await settle();
         expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'keep', entry_id: '01K-A' }));
     });
