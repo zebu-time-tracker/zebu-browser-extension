@@ -563,6 +563,15 @@ const ACTIVITY = "idleActivity";
 /** Local storage: the prompt on screen, so an answer after a worker restart still knows what it is about. */
 const PROMPT = "idlePrompt";
 
+/**
+ * How long a close by the person waits before it counts as "keep". GNOME
+ * closes a notification whose button was pressed, and Chrome reports that
+ * close as the person's, sometimes before the button itself: read at once,
+ * the "keep" raced the button's answer, and the server takes whichever
+ * arrives first, so "Stop and remove" could leave the timer running.
+ */
+export const CLOSE_GRACE_MS = 1500;
+
 export async function applyIdleSettings(): Promise<void> {
   if (!hasIdle()) return; // Safari: no idle API, no permission asked for
   const { idleMinutes: minutes } = await getSettings();
@@ -751,11 +760,24 @@ async function idleForPopup(): Promise<IdlePrompt | null> {
   return (await storedPrompt()) ?? fresh;
 }
 
+/** One answer at a time: the first to claim the prompt answers it, and a second finds it gone. */
+let answerQueue: Promise<void> = Promise.resolve();
+
 /** Answer the prompt `id` with `action`; a new entry opens the form with the removed stretch. */
-async function answerPrompt(
+function answerPrompt(
   id: string,
   action: IdleAction,
   shown: { seconds?: number; thresholdSeconds?: number } = {},
+): Promise<void> {
+  const answer = answerQueue.then(() => sendAnswer(id, action, shown));
+  answerQueue = answer.catch(() => undefined);
+  return answer;
+}
+
+async function sendAnswer(
+  id: string,
+  action: IdleAction,
+  shown: { seconds?: number; thresholdSeconds?: number },
 ): Promise<void> {
   const prompt = await storedPrompt();
   if (!prompt || prompt.id !== id) return;
@@ -861,9 +883,12 @@ if (hasIdle() && hasNotifications()) {
   chrome.notifications.onClicked.addListener(
     (id) => void answerPrompt(id, IDLE_ACTION_ON_CLICK),
   );
-  // Closed by the person: keep the time, and say so, so the other devices stop asking.
+  // Closed by the person: keep the time, and say so, so the other devices
+  // stop asking. Unless a button or a click answers it meanwhile: on GNOME
+  // pressing one also closes it (CLOSE_GRACE_MS).
   chrome.notifications.onClosed.addListener((id, byUser) => {
-    if (byUser) void answerPrompt(id, IDLE_ACTION_ON_CLOSE);
+    if (!byUser) return;
+    setTimeout(() => void answerPrompt(id, IDLE_ACTION_ON_CLOSE).catch(() => undefined), CLOSE_GRACE_MS);
   });
 }
 
