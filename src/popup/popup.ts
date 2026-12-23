@@ -9,7 +9,8 @@
 // purpose — it starts instantly.
 import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '../dates';
 import { elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration } from '../duration';
-import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutKeys } from '../entryForm';
+import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStartKey, saveShortcutKeys } from '../entryForm';
+import type { PickedBy } from '../picker';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
 import { lastTimerFor, lastTimerIsOnlyEntry, resumeLabelKey, resumeWork, type LastTimer } from '../lastTimer';
@@ -24,7 +25,7 @@ import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
 import { el, fullTitle, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
-import { projectPicker } from './picker';
+import { projectPicker, taskPicker } from './picker';
 
 const app = document.getElementById('app')!;
 const isWindow = new URLSearchParams(location.search).has('window');
@@ -607,8 +608,8 @@ function entrySheet(): HTMLElement {
     const projectFor = (id: string) => state.projects.find((p) => p.id === id) ?? null;
 
     const error = el('p', { class: 'error' });
-    const taskSelect = el('select');
-    const presetButton = el('button', { type: 'button', class: 'link preset-save' });
+    // no Tab stop, so Tab walks the fields in order: task, date, duration, notes
+    const presetButton = el('button', { type: 'button', class: 'link preset-save', tabindex: '-1' });
     // ⌘↵ / Ctrl+↵ saves from any field (board #398); the keycap says so.
     const apple = isApplePlatform((navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform || navigator.platform);
     const submitLabel = el('span');
@@ -676,27 +677,30 @@ function entrySheet(): HTMLElement {
         syncPreset();
     });
 
-    // a closed select cuts a long task short; its full name is the tooltip (issue 531)
-    const syncTaskTitle = () => {
-        const name = taskSelect.selectedOptions[0]?.textContent ?? '';
-        if (taskSelect.value && name) taskSelect.title = name;
-        else taskSelect.removeAttribute('title');
-    };
     const renderTasks = () => {
-        taskSelect.replaceChildren(el('option', { value: '', text: t('popup_task_none') }));
         const tasks = projectFor(projectId)?.tasks ?? [];
-        for (const task of tasks) taskSelect.append(el('option', { value: task.id, text: task.name }));
-        taskSelect.value = taskId;
-        if (taskSelect.value !== taskId) taskId = '';
-        taskSelect.disabled = !projectId || tasks.length === 0;
-        syncTaskTitle();
+        if (!tasks.some((task) => task.id === taskId)) taskId = '';
+        tasksField.setOptions(tasks, taskId);
         syncPreset();
         syncSubmit();
     };
-    taskSelect.addEventListener('change', () => {
-        taskId = taskSelect.value;
-        syncTaskTitle();
-        syncPreset();
+    // A pick moves on to the next field that needs an answer: project, Return,
+    // task, Return, and a new timer is at its notes, where one more Return
+    // starts it. Tab keeps to the order on the sheet, as on the desktop.
+    const sheetNow = () => ({ editing: !!editing, today: date.value === today(), duration: duration.value });
+    const afterTask = (by: PickedBy) => ({ date, duration, notes })[by === 'tab' ? 'date' : fieldAfterTask(sheetNow())].focus();
+    const tasksField = taskPicker({
+        onChange: (id) => {
+            taskId = id;
+            syncPreset();
+        },
+        onPicked: afterTask,
+        onBack: () => picker.open(),
+    });
+    notes.addEventListener('keydown', (e) => {
+        if (!isStartKey(e, notes.value, sheetNow())) return;
+        e.preventDefault();
+        if (!submit.disabled) submit.click();
     });
 
     const picker = projectPicker({
@@ -704,10 +708,12 @@ function entrySheet(): HTMLElement {
         suggested,
         value: projectId,
         onChange: (id) => {
+            // the same project again keeps its task
+            if (id !== projectId) taskId = suggested.find((s) => s.project.id === id)?.taskId ?? '';
             projectId = id;
-            taskId = suggested.find((s) => s.project.id === id)?.taskId ?? '';
             renderTasks();
         },
+        onPicked: (by) => (projectFor(projectId)?.tasks.length ? tasksField.open() : afterTask(by)),
         onCreate: () => openInTab(`${workspace()}/projects/create`),
     });
 
@@ -803,7 +809,7 @@ function entrySheet(): HTMLElement {
     const card = el('div', { class: 'sheet entry-fields' }, [
         el('div', { class: 'sheet-head' }, [el('p', { class: 'sheet-title', text: editing ? t('popup_edit_entry') : t('popup_new_entry') }), projectsLink]),
         picker.el,
-        taskSelect,
+        tasksField.el,
         presetButton,
         el('div', { class: 'sheet-row' }, [date, todayButton, editing?.timer_started_at ? el('span', { class: 'sheet-dot', title: t('popup_timer_running') }) : '', duration]),
         notes,

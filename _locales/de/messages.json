@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Keine Aufgabe"
     },
+    "popup_task_select": {
+        "message": "Aufgabe wählen…"
+    },
+    "popup_no_tasks": {
+        "message": "Keine passende Aufgabe."
+    },
     "popup_start": {
         "message": "Timer starten"
     },

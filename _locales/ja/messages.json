@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "タスクなし"
     },
+    "popup_task_select": {
+        "message": "タスクを選択…"
+    },
+    "popup_no_tasks": {
+        "message": "一致するタスクがありません。"
+    },
     "popup_start": {
         "message": "タイマーを開始"
     },

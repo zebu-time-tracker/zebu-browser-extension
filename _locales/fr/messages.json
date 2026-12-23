@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Aucune tâche"
     },
+    "popup_task_select": {
+        "message": "Choisir une tâche…"
+    },
+    "popup_no_tasks": {
+        "message": "Aucune tâche correspondante."
+    },
     "popup_start": {
         "message": "Démarrer le minuteur"
     },

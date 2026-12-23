@@ -1066,6 +1066,19 @@ textarea:focus {
 .picker-row.current {
     font-weight: 600;
 }
+.picker-row.picker-none {
+    color: var(--muted);
+    font-weight: normal;
+}
+/* a task is one line of text: whole in the open list, two lines at most in the closed field */
+.picker-row .picker-task {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+.picker-button:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
 .picker-empty {
     margin: 0;
     padding: 10px 8px;
@@ -1464,7 +1477,6 @@ textarea:focus {
 .entry-fields .sheet-row > input { min-width: 0; }
 .entry-fields .picker > .picker-button,
 .entry-fields .picker > input,
-.entry-fields > select,
 .entry-fields .sheet-row > input,
 .entry-fields .sheet-actions > .btn-primary,
 .entry-fields .sheet-actions > .btn-outline {

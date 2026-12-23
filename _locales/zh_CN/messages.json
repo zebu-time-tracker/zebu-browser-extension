@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "无任务"
     },
+    "popup_task_select": {
+        "message": "选择任务…"
+    },
+    "popup_no_tasks": {
+        "message": "没有匹配的任务。"
+    },
     "popup_start": {
         "message": "开始计时"
     },

@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "작업 없음"
     },
+    "popup_task_select": {
+        "message": "작업 선택…"
+    },
+    "popup_no_tasks": {
+        "message": "일치하는 작업이 없습니다."
+    },
     "popup_start": {
         "message": "타이머 시작"
     },

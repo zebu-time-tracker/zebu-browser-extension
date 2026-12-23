@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Geen taak"
     },
+    "popup_task_select": {
+        "message": "Taak kiezen…"
+    },
+    "popup_no_tasks": {
+        "message": "Geen overeenkomende taak."
+    },
     "popup_start": {
         "message": "Timer starten"
     },

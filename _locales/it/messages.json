@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Nessuna attività"
     },
+    "popup_task_select": {
+        "message": "Scegli attività…"
+    },
+    "popup_no_tasks": {
+        "message": "Nessuna attività corrispondente."
+    },
     "popup_start": {
         "message": "Avvia timer"
     },

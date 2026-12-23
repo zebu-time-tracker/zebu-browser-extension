@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "No task"
     },
+    "popup_task_select": {
+        "message": "Select task…"
+    },
+    "popup_no_tasks": {
+        "message": "No matching task."
+    },
     "popup_start": {
         "message": "Start timer"
     },
