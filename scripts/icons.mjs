@@ -61,6 +61,28 @@ const MARK_Z = [
     [300.31, 802], [300.31, 741.33], [606.327, 296.683], [309.889, 296.683], [309.889, 227.232],
     [713.823, 227.232], [713.823, 287.902], [408.267, 732.549], [720.209, 732.549], [720.209, 802],
 ];
+// The same Z with its outer corners eased (board #622), for the sizes that can
+// show it. The two inner corners and the bar ends on the back line stay sharp.
+const EASE = 14;
+const EASED_Z = MARK_Z.flatMap((p, i) => {
+    if ([2, 3, 7, 8].includes(i)) return [p];
+    const towards = (q) => {
+        const d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        return [(q[0] - p[0]) / d, (q[1] - p[1]) / d];
+    };
+    const a = towards(MARK_Z.at(i - 1));
+    const b = towards(MARK_Z[(i + 1) % MARK_Z.length]);
+    const half = Math.acos(a[0] * b[0] + a[1] * b[1]) / 2;
+    const middle = Math.hypot(a[0] + b[0], a[1] + b[1]);
+    const centre = [0, 1].map((k) => p[k] + (((a[k] + b[k]) / middle) * EASE) / Math.sin(half));
+    const angle = (d) => Math.atan2(p[1] + (d[1] * EASE) / Math.tan(half) - centre[1], p[0] + (d[0] * EASE) / Math.tan(half) - centre[0]);
+    const from = angle(a);
+    const turn = Math.atan2(Math.sin(angle(b) - from), Math.cos(angle(b) - from));
+    return Array.from({ length: 9 }, (_, k) => {
+        const t = from + (turn * k) / 8;
+        return [centre[0] + EASE * Math.cos(t), centre[1] + EASE * Math.sin(t)];
+    });
+});
 const MARK_REAR = [[310, 295], [388, 295], [388, 297], [720, 733], [720, 735], [642, 735], [642, 733], [310, 297]];
 // ---- the hollow toolbar icon (board #353), from Chrome Icon - Inactive.svg
 // The square is stroked, not filled: a rect inset 20 with corner radius 160,
@@ -75,7 +97,7 @@ const HOLLOW = {
     // The back line, at half strength, behind the Z.
     rear: MARK_REAR.map(hollow),
     rearAlpha: 0.5,
-    z: MARK_Z.map(hollow),
+    z: EASED_Z.map(hollow),
 };
 
 // ---- the drawings for 16 and 32 px, on a 16 × 16 grid (board #622)
@@ -157,7 +179,7 @@ function sample(u, v, size) {
     // Back into the mark's own space, where the shading is described.
     const x = 511 + (u * SIDE - 511) / GROW;
     const y = 514.6 + (v * SIDE - 511) / GROW;
-    if (insidePolygon(MARK_Z, x, y)) return mix(...INK, ramp(227, 802, y));
+    if (insidePolygon(EASED_Z, x, y)) return mix(...INK, ramp(227, 802, y));
     if (insidePolygon(MARK_REAR, x, y)) {
         // Strongest where it meets the bars, fainter as it goes behind the Z.
         const depth = Math.min(ramp(295, 462, y), 1 - ramp(568, 735, y));
