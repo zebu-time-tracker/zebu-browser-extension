@@ -96,3 +96,15 @@ export function formatDurationHuman(minutes: number, units: DurationUnits): stri
     if (total >= HOUR) return pair(Math.floor(total / HOUR), units.hour, total % HOUR, units.minute);
     return `${total}${units.minute}`;
 }
+
+/**
+ * A length of time in the idle question: "44m", "2h", "63h 20m". Hours are
+ * never folded into days there, because the question is about removing exactly
+ * this much. The web app words it the same way.
+ */
+export function formatSpan(minutes: number, units: DurationUnits): string {
+    const total = Math.max(0, Math.round(minutes));
+    const hours = Math.floor(total / 60);
+    const rest = total % 60;
+    return [hours && `${hours}${units.hour}`, (rest || !hours) && `${rest}${units.minute}`].filter(Boolean).join(' ');
+}

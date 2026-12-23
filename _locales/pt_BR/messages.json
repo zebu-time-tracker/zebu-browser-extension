@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "O timer de $1 continuou rodando enquanto você esteve fora.",
+    "idle_range": {
+        "message": "De $1 a $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Seu timer continuou rodando enquanto você esteve fora."
+    "idle_absences": {
+        "message": "$1 ausências entre $2 e $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Continuar e remover $1",
+        "message": "Remover $1 e continuar",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Parar o timer e remover $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Clique para adicionar $1 como nova entrada. Feche para manter o tempo.",
+        "message": "Remover $1 e parar o timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "Adicionar $1 como nova entrada",
+        "message": "Adicionar $1 como nova entrada e parar o timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignorar"
+        "message": "Ignorar e continuar"
+    },
+    "idle_later": {
+        "message": "Decidir depois"
+    },
+    "idle_changed": {
+        "message": "O tempo de ausência mudou ou já foi respondido. Nada foi salvo."
+    },
+    "idle_click": {
+        "message": "Clique para ver todas as opções."
     },
     "options_idle_heading": {
         "message": "Detecção de inatividade"

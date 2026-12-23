@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "El temporizador de $1 siguió contando mientras no estabas.",
+    "idle_range": {
+        "message": "De $1 a $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Tu temporizador siguió contando mientras no estabas."
+    "idle_absences": {
+        "message": "$1 ausencias entre $2 y $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Seguir contando y quitar $1",
+        "message": "Quitar $1 y seguir contando",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Detener y quitar $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Haz clic para añadir $1 como entrada nueva. Cierra para conservar el tiempo.",
+        "message": "Quitar $1 y detener el temporizador",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "Añadir $1 como nueva entrada",
+        "message": "Añadir $1 como nueva entrada y detener el temporizador",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignorar"
+        "message": "Ignorar y seguir contando"
+    },
+    "idle_later": {
+        "message": "Decidir más tarde"
+    },
+    "idle_changed": {
+        "message": "El tiempo de ausencia ha cambiado o ya se respondió. No se ha guardado nada."
+    },
+    "idle_click": {
+        "message": "Haz clic para ver todas las opciones."
     },
     "options_idle_heading": {
         "message": "Detección de inactividad"

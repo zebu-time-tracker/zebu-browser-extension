@@ -15,6 +15,7 @@
     --danger: #ef4444;
     --warn: #d97706;
     --warn-soft: rgba(217, 119, 6, 0.16);
+    --warn-text: #fbbf24;
     --header-from: #15803d;
     --header-to: #16a34a;
 }
@@ -28,6 +29,7 @@
         --text: #1a1a1a;
         --muted: #737373;
         --accent-soft: rgba(22, 163, 74, 0.12);
+        --warn-text: #92400e;
     }
 }
 :root[data-theme='light'] {
@@ -39,6 +41,7 @@
     --text: #1a1a1a;
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
+    --warn-text: #92400e;
 }
 
 * {
@@ -603,38 +606,94 @@ textarea:focus {
 }
 
 /* ---- idle time waiting for an answer ---- */
-/* In the running timer's own row: the row turns from "running" green to
-   amber, a straight bar down its left edge, and the question sits under the
-   entry. The clock is amber too: it includes the time away. */
+/* The timer it is about turns from "running" green to amber, with a straight
+   bar down its left edge. The question floats over the timers below and points
+   up at that timer's stop button. */
 .entry.asking {
-    flex-wrap: wrap;
+    position: relative;
     background: var(--warn-soft);
     box-shadow: inset 3px 0 0 var(--warn);
 }
-.entry.asking .entry-time {
-    color: var(--warn);
+.entry.running.asking .entry-time {
+    color: var(--warn-text);
+    animation: none;
 }
-.idle-ask.in-row {
-    flex-basis: 100%;
-    margin: 2px 0;
-    padding: 9px 0 0;
-    border: 0;
-    border-top: 1px solid rgba(217, 119, 6, 0.4);
-    border-radius: 0;
-    background: none;
+.idle-host {
+    position: relative;
+    flex: none;
 }
-.idle-ask.in-row .idle-ask-actions {
-    margin-top: 6px;
+.running-elsewhere.asking {
+    width: calc(100% - 20px);
+    border-color: var(--warn);
+    background: var(--warn-soft);
 }
 .idle-ask {
-    display: flex;
-    flex-direction: column;
-    flex: none;
-    gap: 2px;
-    margin: 6px 10px 0;
-    padding: 10px 12px 8px;
+    position: absolute;
+    z-index: 10;
+    top: calc(100% + 3px);
+    right: 6px;
+    width: 340px;
+    padding: 12px 12px 8px;
     border: 1px solid var(--warn);
-    border-radius: 10px;
+    border-radius: 6px;
+    background: var(--bg-raised);
+    box-shadow:
+        0 12px 32px rgba(0, 0, 0, 0.28),
+        0 2px 6px rgba(0, 0, 0, 0.14);
+}
+/* the pointer: the corner of a square, over the card's top border */
+.idle-ask::before {
+    content: '';
+    position: absolute;
+    top: -5px;
+    right: 14px;
+    width: 8px;
+    height: 8px;
+    border: 1px solid var(--warn);
+    border-right: 0;
+    border-bottom: 0;
+    background: var(--bg-raised);
+    transform: rotate(45deg);
+}
+/* room under the card when its timer is the last of a list that scrolls */
+.idle-ask::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    width: 1px;
+    height: 14px;
+}
+/* neither the row nor its banner is shown: nothing to point at */
+.idle-ask.loose {
+    position: relative;
+    top: 0;
+    right: 0;
+    flex: none;
+    width: auto;
+    margin: 10px 10px 0;
+}
+.idle-ask.loose::before {
+    display: none;
+}
+.idle-ask-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1px 10px;
+    padding-right: 24px;
+}
+.idle-ask-later {
+    position: absolute;
+    top: 7px;
+    right: 6px;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    font-size: 17px;
+    line-height: 1;
+}
+.idle-ask-later:hover {
     background: var(--warn-soft);
 }
 .idle-ask-title {
@@ -642,14 +701,20 @@ textarea:focus {
     font-size: 14px;
 }
 .idle-ask-text {
-    color: var(--muted);
+    color: var(--text);
     font-size: 12px;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
 }
 .idle-ask-actions {
     display: flex;
     flex-direction: column;
     gap: 6px;
-    margin-top: 8px;
+    margin-top: 10px;
+}
+.idle-ask-actions button {
+    border-radius: 4px;
 }
 .idle-ask-actions .btn-outline {
     width: 100%;
@@ -659,10 +724,10 @@ textarea:focus {
 .idle-ask-keep {
     align-self: center;
     padding: 4px 10px;
-    color: var(--muted);
+    color: var(--text);
 }
 .idle-ask-keep:hover {
-    color: var(--text);
+    text-decoration: underline;
 }
 
 /* ---- the resume bar and the running-elsewhere banner ---- */

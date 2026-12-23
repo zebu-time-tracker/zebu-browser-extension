@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "Stoper dla $1 działał dalej, gdy Cię nie było.",
+    "idle_range": {
+        "message": "Od $1 do $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Stoper działał dalej, gdy Cię nie było."
+    "idle_absences": {
+        "message": "Nieobecności: $1, od $2 do $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Mierz dalej i usuń $1",
+        "message": "Usuń $1 i kontynuuj",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Zatrzymaj stoper i usuń $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Kliknij, aby dodać $1 jako nowy wpis. Zamknij, aby zachować czas.",
+        "message": "Usuń $1 i zatrzymaj stoper",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "Dodaj $1 jako nowy wpis",
+        "message": "Dodaj $1 jako nowy wpis i zatrzymaj stoper",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignoruj"
+        "message": "Ignoruj i kontynuuj"
+    },
+    "idle_later": {
+        "message": "Zdecyduj później"
+    },
+    "idle_changed": {
+        "message": "Czas nieobecności zmienił się lub udzielono już odpowiedzi. Nic nie zapisano."
+    },
+    "idle_click": {
+        "message": "Kliknij, aby zobaczyć wszystkie opcje."
     },
     "options_idle_heading": {
         "message": "Wykrywanie bezczynności"

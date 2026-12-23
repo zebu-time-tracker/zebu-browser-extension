@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "The timer on $1 kept running while you were away.",
+    "idle_range": {
+        "message": "$1 to $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Your timer kept running while you were away."
+    "idle_absences": {
+        "message": "$1 absences between $2 and $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Continue timing and remove $1",
+        "message": "Remove $1 and continue timing",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Stop timer and remove $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Click to add $1 as a new entry. Close to keep it.",
+        "message": "Remove $1 and stop timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "Add $1 as a new entry",
+        "message": "Add $1 as new entry and stop timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignore"
+        "message": "Ignore and continue timing"
+    },
+    "idle_later": {
+        "message": "Decide later"
+    },
+    "idle_changed": {
+        "message": "The time away has changed or was already answered. Nothing was saved."
+    },
+    "idle_click": {
+        "message": "Click to see all the choices."
     },
     "options_idle_heading": {
         "message": "Idle detection"

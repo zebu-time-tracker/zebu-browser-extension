@@ -1,10 +1,8 @@
 import {
     detectionInterval,
-    IDLE_ACTION_ON_CLICK,
-    IDLE_ACTION_ON_CLOSE,
+    awayEnds,
     idleActionForButton,
     idleMinutes,
-    idlePrefill,
     idlePrefillQuery,
     idlePrompt,
     onInput,
@@ -65,6 +63,9 @@ describe("the server's answer", () => {
             // what the prompt showed and what it was asked with go back with the answer
             seconds: 7200,
             thresholdSeconds: 600,
+            until: '2026-09-22T11:03:00+00:00',
+            entryTakesIdle: false,
+            absences: 1,
         });
         expect(idlePrompt(state({ idle_seconds: 600 }), 10)?.minutes).toBe(10);
     });
@@ -130,26 +131,30 @@ describe('the answers, in Harvest words', () => {
     test('first button continues and removes, second stops and removes, click adds a new entry, closing keeps', () => {
         expect(idleActionForButton(0)).toBe('discard_keep');
         expect(idleActionForButton(1)).toBe('discard_stop');
-        expect(IDLE_ACTION_ON_CLICK).toBe('discard_new_entry');
-        expect(IDLE_ACTION_ON_CLOSE).toBe('keep');
     });
 
-    test('the removed stretch prefills the new-entry form on its own local day', () => {
-        const prefill = idlePrefill({ started_at: '2026-09-22T09:03:00', ended_at: '2026-09-22T11:03:00', minutes: 120 });
-        expect(prefill).toEqual({ date: '2026-09-22', minutes: 120 });
-        expect(readIdlePrefill(`?${idlePrefillQuery(prefill!)}`)).toEqual(prefill);
-        expect(new URLSearchParams(idlePrefillQuery(prefill!)).has('window')).toBe(true);
+    test('the new-entry form opens on the local day the absence began, and carries the question it answers', () => {
+        const query = idlePrefillQuery({ id: 'zebu-idle-1', since: '2026-09-22T09:03:00', minutes: 120, seconds: 7210, thresholdSeconds: 600 });
+        expect(readIdlePrefill(`?${query}`)).toEqual({ date: '2026-09-22', minutes: 120, id: 'zebu-idle-1', seconds: 7210, thresholdSeconds: 600 });
+        expect(new URLSearchParams(query).has('window')).toBe(true);
     });
 
-    test('nothing to prefill from a broken span or a plain timer window', () => {
-        expect(idlePrefill({ started_at: 'x', ended_at: 'x', minutes: 5 })).toBeNull();
-        expect(idlePrefill({ started_at: '2026-09-22T09:03:00Z', ended_at: '2026-09-22T09:03:00Z', minutes: 0 })).toBeNull();
+    test('nothing to prefill from a plain timer window or without the question', () => {
         expect(readIdlePrefill('?window=1')).toBeNull();
-        expect(readIdlePrefill('?window=1&date=2026-09-22&minutes=-3')).toBeNull();
+        expect(readIdlePrefill('?window=1&date=2026-09-22&minutes=20&seconds=1200')).toBeNull();
+        expect(readIdlePrefill('?window=1&date=2026-09-22&minutes=-3&idle=x&seconds=5')).toBeNull();
     });
 });
 
 test('the detection interval is the setting in seconds, floored at what Chrome accepts', () => {
     expect(detectionInterval(10)).toBe(600);
     expect(detectionInterval(0.1)).toBe(15);
+});
+
+describe('when the person was away', () => {
+    const now = new Date(2026, 8, 23, 9, 10).getTime();
+    const at = (d: number, h: number, m: number) => new Date(2026, 8, d, h, m).toISOString();
+    test('times alone when it was all today', () => expect(awayEnds(at(23, 8, 5), at(23, 8, 50), 'en-GB', now)).toEqual({ from: '8:05', to: '8:50' }));
+    test('with the day when it began on another one, and until now while there is no end', () => expect(awayEnds(at(22, 18, 20), null, 'en-GB', now)).toEqual({ from: 'Tue 18:20', to: 'Wed 9:10' }));
+    test('nothing for a stamp that cannot be read', () => expect(awayEnds('?', null, 'en-GB', now)).toBeNull());
 });
