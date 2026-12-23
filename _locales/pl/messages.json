@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Brak zadania"
     },
+    "popup_task_select": {
+        "message": "Wybierz zadanie…"
+    },
+    "popup_no_tasks": {
+        "message": "Brak pasującego zadania."
+    },
     "popup_start": {
         "message": "Uruchom stoper"
     },

@@ -1,4 +1,4 @@
-import { durationToSave, isApplePlatform, isSaveShortcut, saveShortcutHint, saveShortcutKeys, type KeyPress } from '../src/entryForm';
+import { durationToSave, fieldAfterTask, isStartKey, isApplePlatform, isSaveShortcut, saveShortcutHint, saveShortcutKeys, type KeyPress } from '../src/entryForm';
 
 const press = (key: string, mods: Partial<Omit<KeyPress, 'key'>> = {}): KeyPress => ({ key, metaKey: false, ctrlKey: false, altKey: false, isComposing: false, ...mods });
 
@@ -60,4 +60,23 @@ test('the hint follows the platform and the locale', () => {
 test('the save shortcut as one keycap per key (board #517)', () => {
     expect(saveShortcutKeys(true, 'Ctrl')).toEqual(['⌘', '↵']);
     expect(saveShortcutKeys(false, 'Strg')).toEqual(['Strg', '↵']);
+});
+
+test('after the task, a new timer goes to its notes, a past block to its duration, an edit to its date', () => {
+    expect(fieldAfterTask({ editing: false, today: true, duration: '' })).toBe('notes');
+    expect(fieldAfterTask({ editing: false, today: false, duration: '' })).toBe('duration');
+    expect(fieldAfterTask({ editing: false, today: false, duration: '0:44' })).toBe('notes');
+    expect(fieldAfterTask({ editing: true, today: true, duration: '1:00' })).toBe('date');
+});
+
+test('Return in empty notes starts a new timer, and is a newline everywhere else', () => {
+    const timer = { editing: false, today: true, duration: '' };
+    expect(isStartKey(press('Enter'), '', timer)).toBe(true);
+    expect(isStartKey(press('Enter'), 'Homepage', timer)).toBe(false);
+    expect(isStartKey({ ...press('Enter'), shiftKey: true }, '', timer)).toBe(false);
+    expect(isStartKey({ ...press('Enter'), repeat: true }, '', timer)).toBe(false);
+    expect(isStartKey(press('Enter', { isComposing: true }), '', timer)).toBe(false);
+    expect(isStartKey(press('Enter'), '', { ...timer, duration: '1:00' })).toBe(false);
+    expect(isStartKey(press('Enter'), '', { ...timer, today: false })).toBe(false);
+    expect(isStartKey(press('Enter'), '', { ...timer, editing: true })).toBe(false);
 });

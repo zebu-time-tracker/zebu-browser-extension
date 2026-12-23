@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Sin tarea"
     },
+    "popup_task_select": {
+        "message": "Elegir tarea…"
+    },
+    "popup_no_tasks": {
+        "message": "Ninguna tarea coincide."
+    },
     "popup_start": {
         "message": "Iniciar temporizador"
     },

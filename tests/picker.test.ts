@@ -1,5 +1,5 @@
 // The project picker's client grouping, the same rules as the desktop's tests/picker.test.ts.
-import { groupByClient } from '../src/picker';
+import { groupByClient, homeIndex, listKey, step, tabOutcome } from '../src/picker';
 import type { ProjectOption } from '../src/types';
 
 const project = (id: string, client: string | null): ProjectOption => ({ id, name: id, code: null, client, tasks: [] });
@@ -33,4 +33,25 @@ test('projects without a client land in one group of their own', () => {
 
 test('no projects means no groups', () => {
     expect(groupByClient([])).toEqual([]);
+});
+
+test('Tab takes what was typed or walked to, holds still on no match, and leaves an untouched list', () => {
+    expect(tabOutcome({ id: 'a', selected: '', query: 'des', walked: false })).toBe('pick');
+    expect(tabOutcome({ id: 'a', selected: '', query: '', walked: true })).toBe('pick');
+    expect(tabOutcome({ id: undefined, selected: 'b', query: 'zzz', walked: false })).toBe('stay');
+    expect(tabOutcome({ id: 'a', selected: '', query: '', walked: false })).toBe('leave');
+});
+
+test('the highlight opens on the current choice and stops at the ends', () => {
+    expect(homeIndex(['', 'a', 'b'], 'b')).toBe(2);
+    expect(homeIndex(['a'], 'gone')).toBe(0);
+    expect(homeIndex([], '')).toBe(-1);
+    expect(step(1, 1, 2)).toBe(1);
+    expect(step(0, -1, 2)).toBe(0);
+});
+
+test('a Return that confirms an input method is not a pick', () => {
+    expect(listKey({ key: 'Enter', isComposing: true, keyCode: 13 })).toBeNull();
+    expect(listKey({ key: 'Enter', isComposing: false, keyCode: 13 })).toBe('pick');
+    expect(listKey({ key: 'Tab', isComposing: false, keyCode: 9, shiftKey: true })).toBe('back');
 });

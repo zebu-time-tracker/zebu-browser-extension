@@ -54,6 +54,12 @@
     "popup_task_none": {
         "message": "Sem tarefa"
     },
+    "popup_task_select": {
+        "message": "Escolher tarefa…"
+    },
+    "popup_no_tasks": {
+        "message": "Nenhuma tarefa correspondente."
+    },
     "popup_start": {
         "message": "Iniciar timer"
     },
