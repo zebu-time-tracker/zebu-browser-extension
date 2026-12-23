@@ -2,23 +2,32 @@
 // from the brand mark (Figma "Favicon", node 21:97) in its own 1022 × 1022
 // space and supersampled for smooth edges. Run `npm run icons`.
 //
-//   icons/{16,32,48,128}.png       the app icon (board #328, #495): the pale
-//                                  green Z and its back line on the app's green
+//   icons/{16,32,48,128}.png       the app icon (board #328, #495, #622): the
+//                                  pale green Z and its back line on the app's
+//                                  green, lit from above
 //   icons/idle-{16,32,48,128}.png  the toolbar icon while no timer runs
 //                                  (board #353): the same mark hollow — a
 //                                  stroked square on nothing, the Z in green,
-//                                  the back line at half strength — so a
-//                                  filled square always means "timing"
+//                                  the back line fainter — so a filled square
+//                                  always means "timing"
 //
 // The back line is a shape cut level with the Z's two bars, never a stroke: a
-// stroke's end pokes past them. The hollow icon draws the mark larger, since it
-// has no ground to sit on, and its square is an outline rather than a fill.
+// stroke's end pokes past them. At 16 and 32 px it would wash out, so those
+// sizes have their own drawing: a wider, stronger back line, and bars that sit
+// on whole pixels. The hollow icon draws the mark larger, since it has no
+// ground to sit on, and its square is an outline rather than a fill.
 import { deflateSync } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-const GREEN = [0x16, 0xa3, 0x4a]; // the mark's ground, the app's green
-const INK = [0xd0, 0xff, 0xc5]; // the Z
-const REAR_INK = [0xf6, 0xff, 0xf4]; // the back line, at half strength
+const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const ramp = (from, to, v) => Math.min(Math.max((v - from) / (to - from), 0), 1);
+
+const GREEN = hex('#16a34a'); // the app's green: the middle of the ground
+const GROUND = [hex('#20b354'), GREEN, hex('#108d3f')]; // top, middle, bottom
+const INK = [hex('#e2ffda'), hex('#b9f5ab')]; // the Z, top and bottom
+const REAR_INK = hex('#d8fbcf'); // the back line, see-through
+const SHADE = hex('#07592a'); // the Z's shadow on the back line
 
 const crcTable = new Uint32Array(256).map((_, n) => {
     let c = n;
@@ -45,7 +54,6 @@ const CORNER = 180 / SIDE;
 // The app icon draws the mark 1.22× larger about its centre, so it still reads
 // at 16 px (board #495).
 const GROW = 1.22;
-const grow = ([x, y]) => [511 + (x - 511) * GROW, 514.6 + (y - 514.6) * GROW];
 const unit = ([x, y]) => [x / SIDE, y / SIDE];
 // The Z and the back line behind it, as closed polygons in the mark's space.
 // The back line runs a hair into both bars so no seam shows between them.
@@ -54,8 +62,6 @@ const MARK_Z = [
     [713.823, 227.232], [713.823, 287.902], [408.267, 732.549], [720.209, 732.549], [720.209, 802],
 ];
 const MARK_REAR = [[310, 295], [388, 295], [388, 297], [720, 733], [720, 735], [642, 735], [642, 733], [310, 297]];
-const Z = MARK_Z.map((p) => unit(grow(p)));
-const REAR = MARK_REAR.map((p) => unit(grow(p)));
 // ---- the hollow toolbar icon (board #353), from Chrome Icon - Inactive.svg
 // The square is stroked, not filled: a rect inset 20 with corner radius 160,
 // under a 40-wide line centred on its path. Its Z is the mark's, scaled to run
@@ -71,8 +77,25 @@ const HOLLOW = {
     rearAlpha: 0.5,
     z: MARK_Z.map(hollow),
 };
-const REAR_OPACITY = 0.5;
-const REAR_MIX = GREEN.map((g, i) => Math.round(g + (REAR_INK[i] - g) * REAR_OPACITY));
+
+// ---- the drawings for 16 and 32 px, on a 16 × 16 grid (board #622)
+const small = ({ bar, diagonal, rear, alpha }) => {
+    const [l, r, t, b] = [3.5, 12.5, 2, 14];
+    const lip = bar * 0.88;
+    const grid = ([x, y]) => [x / 16, y / 16];
+    return {
+        z: [
+            [l, b], [l, b - lip], [r - diagonal, t + bar], [l, t + bar], [l, t],
+            [r, t], [r, t + lip], [l + diagonal, b - bar], [r, b - bar], [r, b],
+        ].map(grid),
+        rear: [[l, t + bar], [l + rear, t + bar], [r, b - bar], [r - rear, b - bar]].map(grid),
+        alpha,
+    };
+};
+const SMALL = {
+    16: small({ bar: 2, diagonal: 2.4, rear: 2.2, alpha: 0.62 }),
+    32: small({ bar: 1.5, diagonal: 2.3, rear: 2, alpha: 0.66 }),
+};
 
 function insidePolygon(poly, u, v) {
     let inside = false;
@@ -83,8 +106,6 @@ function insidePolygon(poly, u, v) {
     }
     return inside;
 }
-
-const insideZ = (u, v) => insidePolygon(Z, u, v);
 
 /**
  * How far (u, v) is from the edge of the hollow icon's rounded square —
@@ -99,22 +120,50 @@ function edgeDistance(u, v) {
 }
 
 /** The hollow icon: [r, g, b, alpha 0..1] at one sample point, alpha 0 for the empty ground. */
-function sampleHollow(u, v) {
+function sampleHollow(u, v, size) {
+    const mark = SMALL[size] ?? { z: HOLLOW.z, rear: HOLLOW.rear, alpha: HOLLOW.rearAlpha };
     if (Math.abs(edgeDistance(u, v)) <= HOLLOW.halfStroke) return [...GREEN, 1];
-    if (insidePolygon(HOLLOW.z, u, v)) return [...GREEN, 1];
-    if (insidePolygon(HOLLOW.rear, u, v)) return [...GREEN, HOLLOW.rearAlpha];
+    if (insidePolygon(mark.z, u, v)) return [...GREEN, 1];
+    if (insidePolygon(mark.rear, u, v)) return [...GREEN, mark.alpha];
     return [0, 0, 0, 0];
 }
 
+const ground = (v) => (v < 0.5 ? mix(GROUND[0], GROUND[1], v * 2) : mix(GROUND[1], GROUND[2], v * 2 - 1));
+
+/** The area under a normal curve left of x, near enough for a soft shadow's edge. */
+const soft = (x) => 1 / (1 + Math.exp(-1.7 * x));
+
+/** How much of the Z's shadow falls at (x, y) of the mark's space: a blurred band along the diagonal. */
+function shadeAt(x, y) {
+    // The diagonal's shadow runs from (628, 356) to (400, 688), 86 across.
+    const slope = (400 - 628) / (688 - 356);
+    const across = (x - (628 + (y - 356) * slope)) / Math.hypot(1, slope);
+    const half = 43 / Math.hypot(1, slope);
+    return 0.55 * (soft((across + half) / 13) - soft((across - half) / 13));
+}
+
 /** Colour of one sample point (u, v in 0..1), or null outside the rounded square. */
-function sample(u, v) {
+function sample(u, v, size) {
     const r = CORNER;
     const cx = Math.min(Math.max(u, r), 1 - r);
     const cy = Math.min(Math.max(v, r), 1 - r);
     if ((u - cx) ** 2 + (v - cy) ** 2 > r * r) return null;
-    if (insideZ(u, v)) return INK;
-    if (insidePolygon(REAR, u, v)) return REAR_MIX;
-    return GREEN;
+    const tiny = SMALL[size];
+    if (tiny) {
+        if (insidePolygon(tiny.z, u, v)) return mix(...INK, ramp(2 / 16, 14 / 16, v));
+        if (insidePolygon(tiny.rear, u, v)) return mix(ground(v), REAR_INK, tiny.alpha);
+        return ground(v);
+    }
+    // Back into the mark's own space, where the shading is described.
+    const x = 511 + (u * SIDE - 511) / GROW;
+    const y = 514.6 + (v * SIDE - 511) / GROW;
+    if (insidePolygon(MARK_Z, x, y)) return mix(...INK, ramp(227, 802, y));
+    if (insidePolygon(MARK_REAR, x, y)) {
+        // Strongest where it meets the bars, fainter as it goes behind the Z.
+        const depth = Math.min(ramp(295, 462, y), 1 - ramp(568, 735, y));
+        return mix(mix(ground(v), REAR_INK, 0.68 - 0.22 * depth), SHADE, shadeAt(x, y));
+    }
+    return ground(v);
 }
 
 function png(size, sampler = sample) {
@@ -126,7 +175,7 @@ function png(size, sampler = sample) {
             let alpha = 0, rr = 0, gg = 0, bb = 0;
             for (let sy = 0; sy < ss; sy++) {
                 for (let sx = 0; sx < ss; sx++) {
-                    const c = sampler((x + (sx + 0.5) / ss) / size, (y + (sy + 0.5) / ss) / size);
+                    const c = sampler((x + (sx + 0.5) / ss) / size, (y + (sy + 0.5) / ss) / size, size);
                     if (c === null) continue;
                     // A sampler may carry its own alpha (the hollow icon's
                     // half-strength back line); the filled one is solid.
