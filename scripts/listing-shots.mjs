@@ -432,7 +432,7 @@ const SHOTS = [
 // Composing a 1280 × 800 canvas around a screenshot
 // ---------------------------------------------------------------------------
 
-const BRAND = { ground: '#4ca154', ink: '#d0ffc5', deep: '#2f6b36' };
+const BRAND = { ground: '#16a34a', ink: '#d0ffc5', deep: '#2f6b36' };
 
 function composerHtml({ image, title, body, layout }) {
     const side = layout !== 'stacked';
