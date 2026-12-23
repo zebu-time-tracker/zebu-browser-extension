@@ -184,7 +184,7 @@ export const api = {
     summary: () => request<Summary>('GET', '/summary?banked=1'),
     // Finished blocks, the same calls the desktop makes (board #267). The
     // server refuses edits to locked entries and approved weeks.
-    addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null }) =>
+    addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null; idle?: { entry_id: string; idle_started_at: string; idle_seconds: number; threshold_seconds: number } }) =>
         request<{ entry: Entry }>('POST', '/time', payload),
     updateEntry: (id: string, payload: { project_id?: string; task_id?: string | null; notes?: string | null; date?: string; minutes?: number }) =>
         request<{ entry: Entry }>('PUT', `/time/${id}`, payload),

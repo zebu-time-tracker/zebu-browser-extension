@@ -173,7 +173,8 @@ export type Message =
     // the day list and its edits (board #267)
     | { type: 'sheet:get'; date: string }
     | { type: 'timer:resume'; entryId: string; projectId: string }
-    | { type: 'entry:add'; issue: Issue | null; projectId: string; taskId: string | null; date: string; minutes: number; notes: string }
+    // `idle`: the question this entry takes its time from, answered in the same request
+    | { type: 'entry:add'; issue: Issue | null; projectId: string; taskId: string | null; date: string; minutes: number; notes: string; idle?: { id: string; seconds: number; thresholdSeconds?: number } }
     | { type: 'entry:update'; id: string; projectId: string; taskId: string | null; notes: string; date: string; minutes: number | null }
     | { type: 'entry:delete'; id: string }
     // the last timer, resumed (board #268)
@@ -183,7 +184,11 @@ export type Message =
     // idle time nobody has answered for, shown in the popup as well as in the notification
     | { type: 'idle:get' }
     // `seconds` and `thresholdSeconds` are what the popup showed: the answer is to that total, whatever the worker holds by then
-    | { type: 'idle:answer'; id: string; action: 'keep' | 'discard_keep' | 'discard_stop' | 'discard_new_entry'; seconds?: number; thresholdSeconds?: number };
+    | { type: 'idle:answer'; id: string; action: 'keep' | 'discard_keep' | 'discard_stop'; seconds?: number; thresholdSeconds?: number }
+    /** open the form for "add as new entry"; nothing changes until it is saved */
+    | { type: 'idle:new-entry'; id: string }
+    /** that form is being saved: stop the timer and take the time off it; true when it was taken */
+    | { type: 'idle:take'; id: string; seconds: number; thresholdSeconds?: number };
 
 export const DEFAULT_SETTINGS: Settings = {
     workspace: '',

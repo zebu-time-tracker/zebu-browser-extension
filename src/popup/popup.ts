@@ -8,11 +8,11 @@
 // time" button (the sheet open over the day, for that issue). Vanilla DOM on
 // purpose — it starts instantly.
 import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '../dates';
-import { elapsedMinutes, formatDurationHuman, formatMinutes, parseDuration } from '../duration';
+import { elapsedMinutes, formatMinutes, formatSpan, parseDuration } from '../duration';
 import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStartKey, saveShortcutKeys } from '../entryForm';
 import type { PickedBy } from '../picker';
 import { budgetLevel, formatHoursShort } from '../entryStats';
-import { readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
+import { awayEnds, readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
 import { lastTimerFor, lastTimerIsOnlyEntry, resumeLabelKey, resumeWork, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
@@ -31,7 +31,11 @@ const app = document.getElementById('app')!;
 const isWindow = new URLSearchParams(location.search).has('window');
 /** Idle time removed from a timer, opened here to be added as a new entry (board #333). */
 const idleEntry = isWindow ? readIdlePrefill(location.search) : null;
-if (isWindow) document.body.classList.add('window');
+/** Its time is off the timer: another try at saving only adds the entry. */
+let idleTaken = false;
+/** Opened by a click on the idle notification: the day with its question, in a window of its own. */
+const isQuestion = !isWindow && new URLSearchParams(location.search).has('ask');
+if (isWindow || isQuestion) document.body.classList.add('window');
 
 let state: State = { connected: false, running: null, projects: [], entries: [], weekStart: '', weekLocked: false, projectStats: {}, fetchedAt: 0, pulseToken: '', skewMs: 0, downUntil: null, live: false };
 let settings: Settings = DEFAULT_SETTINGS;
@@ -51,6 +55,9 @@ let errorMessage = '';
 let idle: IdlePrompt | null = null;
 /** Why the last answer to it did not go through; kept here so a redraw does not lose it. */
 let idleError = '';
+/** The question put away with its ×, until it has more to ask or the popup is opened again. */
+let idleLater: string | null = null;
+const idleKey = (ask: IdlePrompt): string => `${ask.id}|${ask.minutes}`;
 /** A sign-in started on the options page and still waiting for approval. */
 let connecting: Connecting | null = null;
 let formOpen = false;
@@ -150,6 +157,17 @@ async function loadIdle(): Promise<void> {
     }
     idle = await call<IdlePrompt | null>({ type: 'idle:get' }).catch(() => idle);
     if (!idle) idleError = '';
+}
+
+/**
+ * A question about a timer left running since another day: open on that day,
+ * as the desktop app does, so the question sits in the timer's own row.
+ */
+async function showAskedDay(): Promise<void> {
+    const r = state.running;
+    if (!idle || !r || idle.entryId !== r.id || !settings.idleEnabled || r.date === selectedDate) return;
+    selectedDate = r.date;
+    await loadSheet();
 }
 
 async function reload(): Promise<void> {
@@ -339,20 +357,30 @@ function resumeBar(): HTMLElement | '' {
 /** Whether the running timer has its own row in the day that is shown. */
 const runningRowShown = (): boolean => !!state.running && sheet.entries.some((e) => e.id === state.running!.id && e.date === selectedDate);
 
-/**
- * Idle time nobody has answered for, with the notification's choices. It
- * stays until one is picked: here, in the notification or on another device.
- * It is part of the running timer: inside its row (`inRow`, where the row
- * already says which timer it is), or under the banner that stands in for
- * the row while another day is shown.
- */
-function idleAsk(inRow: boolean): HTMLElement | '' {
-    const ask = idle;
-    const r = state.running;
+/** The question that stands for the running timer, whether or not its card was put away. */
+function openIdle(): IdlePrompt | null {
     // switched off in Settings: no question, though the worker keeps it for when it is switched on again
-    if (!ask || !r || ask.entryId !== r.id || !settings.idleEnabled) return '';
-    if (!inRow && runningRowShown()) return '';
-    const span = formatDurationHuman(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
+    return idle && idle.entryId === state.running?.id && settings.idleEnabled ? idle : null;
+}
+
+/** When the person was away: "12:40 to 13:24", or how many absences between two times. */
+function idleWhen(ask: IdlePrompt): string {
+    const ends = awayEnds(ask.since, ask.until ?? null, chrome.i18n.getUILanguage(), now());
+    if (!ends) return '';
+    return (ask.absences ?? 1) > 1 ? t('idle_absences', String(ask.absences), ends.from, ends.to) : t('idle_range', ends.from, ends.to);
+}
+
+/**
+ * Idle time nobody has answered for, with its four answers. It
+ * stays until one is picked: here, in the notification or on another device.
+ * It floats over the timers below, pointing up at the one it is about: the
+ * running row, or the banner that stands in for the row while another day is
+ * shown. Those already name the project; `project` is for when neither is there.
+ */
+function idleAsk(project = ''): HTMLElement | '' {
+    const ask = openIdle();
+    if (!ask || idleLater === idleKey(ask)) return '';
+    const span = formatSpan(ask.minutes, { hour: t('unit_hour'), minute: t('unit_minute'), day: t('unit_day'), week: t('unit_week') });
     const error = el('p', { class: 'error', text: idleError });
     const buttons: HTMLButtonElement[] = [];
     const choice = (className: string, label: string, action: IdleAction): HTMLButtonElement => {
@@ -363,7 +391,8 @@ function idleAsk(inRow: boolean): HTMLElement | '' {
             try {
                 // with the total shown here: the answer is to what was read. A
                 // question kept by an older version has whole minutes only.
-                await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds ?? ask.minutes * 60, thresholdSeconds: ask.thresholdSeconds });
+                if (action === 'discard_new_entry') await call({ type: 'idle:new-entry', id: ask.id });
+                else await call({ type: 'idle:answer', id: ask.id, action, seconds: ask.seconds ?? ask.minutes * 60, thresholdSeconds: ask.thresholdSeconds });
                 idleError = '';
                 await reload();
                 // an entry form opened meanwhile keeps what was typed in it
@@ -377,9 +406,20 @@ function idleAsk(inRow: boolean): HTMLElement | '' {
         });
         return button;
     };
-    return el('section', { class: `idle-ask${inRow ? ' in-row' : ''}`, role: 'alert' }, [
-        el('p', { class: 'idle-ask-title', text: t('idle_title', span) }),
-        inRow ? '' : el('p', { class: 'idle-ask-text', text: r.project ? t('idle_message', r.project) : t('idle_message_plain') }),
+    const later = el('button', { type: 'button', class: 'idle-ask-later', title: t('idle_later'), 'aria-label': t('idle_later'), text: '×' });
+    later.addEventListener('click', () => {
+        // not an answer: the row and the toolbar mark stay amber
+        idleLater = idleKey(ask);
+        if (isQuestion) window.close();
+        render();
+    });
+    return el('section', { class: `idle-ask${project ? ' loose' : ''}`, role: 'alert' }, [
+        later,
+        el('div', { class: 'idle-ask-head' }, [
+            el('p', { class: 'idle-ask-title', text: t('idle_title', span) }),
+            el('p', { class: 'idle-ask-text', text: idleWhen(ask) }),
+        ]),
+        project ? el('p', { class: 'idle-ask-text', text: project }) : '',
         el('div', { class: 'idle-ask-actions' }, [
             choice('btn-primary', t('idle_remove_keep', span), 'discard_keep'),
             choice('btn-outline', t('idle_remove_stop', span), 'discard_stop'),
@@ -388,6 +428,35 @@ function idleAsk(inRow: boolean): HTMLElement | '' {
         ]),
         error,
     ]);
+}
+
+/** The question while the running timer's row is not in the day shown: under the banner, or by itself. */
+function idleElsewhere(banner: HTMLElement | ''): HTMLElement | '' {
+    if (!openIdle() || runningRowShown()) return banner;
+    if (!banner) return idleAsk(state.running?.project ?? '');
+    banner.classList.add('asking');
+    return el('div', { class: 'idle-host' }, [banner, idleAsk()]);
+}
+
+/** Tallest the list may grow for the card: the browser gives a popup 600 pixels in all. */
+const MAX_POPUP = 600;
+
+/** The card floats, so it takes no room by itself: grow the list to hold it, and scroll it into sight. */
+function fitIdleCard(): void {
+    const card = document.querySelector<HTMLElement>('.idle-ask:not(.loose)');
+    const list = document.querySelector<HTMLElement>('.entries');
+    const main = document.querySelector<HTMLElement>('.main');
+    if (!card || !list || !main) return;
+    const needed = card.getBoundingClientRect().bottom - list.getBoundingClientRect().top + 14;
+    if (!isWindow && !isQuestion) {
+        const room = MAX_POPUP - (main.offsetHeight - list.offsetHeight);
+        const height = Math.min(needed, room);
+        if (height > list.offsetHeight) list.style.minHeight = list.style.maxHeight = `${height}px`;
+    }
+    if (list.contains(card)) {
+        const over = card.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 14;
+        if (over > 0) list.scrollTop += over;
+    }
 }
 
 /** A timer running on a day other than the one shown, pinned above the list as a jump target. */
@@ -505,8 +574,8 @@ function entryRow(entry: Entry): HTMLElement {
     }
     if (entry.locked) children.push(el('span', { class: 'entry-lock', title: t('popup_invoiced'), text: '🔒' }));
     // idle time nobody has answered for is part of the running timer: its clock includes it
-    const asking = running ? idleAsk(true) : '';
-    if (asking) children.push(asking);
+    const asking = running && !!openIdle();
+    if (asking) children.push(idleAsk());
 
     const row = el('div', { class: `entry${running ? ' running' : ''}${asking ? ' asking' : ''}`, 'data-entry': entry.id }, children);
     if (flash?.id === entry.id) {
@@ -649,7 +718,7 @@ function entrySheet(): HTMLElement {
         // What the duration reads as goes on the button ("Log 1:03" for "1h3"),
         // so a shorthand is confirmed before it is saved.
         const typed = duration.value.trim() ? parseDuration(duration.value) : null;
-        submitLabel.textContent = editing ? t('popup_save') : typed !== null ? t('popup_log_duration', formatMinutes(typed)) : logging ? t('popup_log') : t('popup_start');
+        submitLabel.textContent = editing ? t('popup_save') : typed !== null ? t('popup_log_duration', formatMinutes(typed)) : logging || idleEntry ? t('popup_log') : t('popup_start');
         submit.disabled = !projectId;
         notice.textContent = t('popup_switch_note', state.running?.project ?? '');
         notice.hidden = !(state.running && !editing && !logging);
@@ -740,15 +809,26 @@ function entrySheet(): HTMLElement {
             return;
         }
         const { minutes } = checked;
+        // the time away needs an entry to go to: without a duration this would start a timer instead
+        if (idleEntry && !minutes) {
+            error.textContent = t('popup_error_duration');
+            return;
+        }
         const taskIdOrNull = taskId || null;
         submit.disabled = true;
         if (!editing && minutes === null) submitLabel.textContent = t('popup_starting');
         try {
+            // the timer stops and the time comes off it only now, with the entry that takes it
+            // (one request for both; two only on a workspace that is not upgraded yet)
+            if (idleEntry && !idleEntry.together && !idleTaken) {
+                idleTaken = await call<boolean>({ type: 'idle:take', id: idleEntry.id, seconds: idleEntry.seconds, thresholdSeconds: idleEntry.thresholdSeconds });
+                if (!idleTaken) throw new Error(t('idle_changed'));
+            }
             let entry: Entry | null;
             if (editing) {
                 entry = await call<Entry>({ type: 'entry:update', id: editing.id, projectId, taskId: taskIdOrNull, notes: notes.value, date: date.value, minutes });
             } else if (minutes !== null) {
-                entry = await call<Entry>({ type: 'entry:add', issue: from, projectId, taskId: taskIdOrNull, date: date.value, minutes, notes: notes.value });
+                entry = await call<Entry>({ type: 'entry:add', issue: from, projectId, taskId: taskIdOrNull, date: date.value, minutes, notes: notes.value, ...(idleEntry?.together ? { idle: { id: idleEntry.id, seconds: idleEntry.seconds, thresholdSeconds: idleEntry.thresholdSeconds } } : {}) });
             } else {
                 entry = await call<Entry>({ type: 'timer:start', issue: from, projectId, taskId: taskIdOrNull, notes: notes.value });
             }
@@ -1127,7 +1207,7 @@ function renderMain(): void {
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), resumeBar(), runningElsewhere(), idleAsk(false), entriesList(), footer());
+        main.append(weekStrip(), resumeBar(), idleElsewhere(runningElsewhere()), entriesList(), footer());
         if (confirmNewDay) main.append(newDaySheet());
         if (formOpen) main.append(entrySheet());
         if (presetsOpen && !sheet.weekLocked) {
@@ -1148,6 +1228,7 @@ function renderMain(): void {
         }
     }
     app.replaceChildren(main);
+    fitIdleCard();
     if (tickers.length) tick = window.setInterval(() => tickers.forEach((fn) => fn()), 10_000);
 }
 
@@ -1266,7 +1347,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
         state = await call<State>({ type: 'state:get' });
         // The toolbar popup is handed no issue, but it has the page it was
         // opened over: title, link and selection prefill a new timer.
-        issue = idleEntry ? null : isWindow ? await call<Issue | null>({ type: 'issue:pending:get' }) : await capturePage();
+        issue = idleEntry ? null : isWindow ? await call<Issue | null>({ type: 'issue:pending:get' }) : isQuestion ? null : await capturePage();
         if (idleEntry) selectedDate = idleEntry.date;
         if (state.connected) await loadSheet();
         await loadLocal();
@@ -1275,12 +1356,18 @@ chrome.storage.onChanged.addListener((changes, area) => {
         // it so it can be stopped.
         if (isWindow && state.connected && !(issue && state.running && entryMatchesIssue(state.running.notes, issue))) formOpen = true;
         // What the worker last knew is shown at once; the server's answer follows.
-        if (!isWindow && state.running) idle = await storedIdle().catch(() => null);
+        if (!isWindow && state.running) {
+            idle = await storedIdle().catch(() => null);
+            await showAskedDay();
+        }
     } catch (e) {
         errorMessage = errorText(e);
     }
     render();
     const shown = idle;
+    const opened = selectedDate;
     await loadIdle();
+    // not if the person moved on to another day meanwhile
+    if (!shown && selectedDate === opened && !formOpen) await showAskedDay().catch(() => undefined);
     if (idle !== shown && (idle?.id !== shown?.id || idle?.minutes !== shown?.minutes) && !formOpen) render();
 })();

@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "Der Timer auf $1 lief weiter, während du weg warst.",
+    "idle_range": {
+        "message": "$1 bis $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Dein Timer lief weiter, während du weg warst."
+    "idle_absences": {
+        "message": "$1 Abwesenheiten zwischen $2 und $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Weiter messen und $1 entfernen",
+        "message": "$1 entfernen und weiter messen",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Timer stoppen und $1 entfernen",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Klicken, um $1 als neuen Eintrag hinzuzufügen. Schließen, um die Zeit zu behalten.",
+        "message": "$1 entfernen und Timer stoppen",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "$1 als neuen Eintrag hinzufügen",
+        "message": "$1 als neuen Eintrag hinzufügen und Timer stoppen",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignorieren"
+        "message": "Ignorieren und weiter messen"
+    },
+    "idle_later": {
+        "message": "Später entscheiden"
+    },
+    "idle_changed": {
+        "message": "Die Abwesenheit hat sich geändert oder wurde schon beantwortet. Es wurde nichts gespeichert."
+    },
+    "idle_click": {
+        "message": "Klicken, um alle Möglichkeiten zu sehen."
     },
     "options_idle_heading": {
         "message": "Inaktivität erkennen"

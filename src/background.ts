@@ -4,14 +4,12 @@
 // clock in the toolbar icon while a timer runs.
 import { api, ApiError } from "./api";
 import { inWeek, toDateString } from "./dates";
-import { elapsedMinutes, formatDurationHuman, formatMinutes } from "./duration";
+import { elapsedMinutes, formatMinutes, formatSpan } from "./duration";
 import { CLOCK_GREEN, clockImages } from "./icon";
 import {
   detectionInterval,
-  IDLE_ACTION_ON_CLICK,
-  IDLE_ACTION_ON_CLOSE,
+  awayEnds,
   idleActionForButton,
-  idlePrefill,
   idlePrefillQuery,
   idlePrompt,
   onInput,
@@ -445,6 +443,16 @@ chrome.runtime.onMessage.addListener(
         case "idle:answer":
           await answerPrompt(message.id, message.action, { seconds: message.seconds, thresholdSeconds: message.thresholdSeconds });
           return idleForPopup();
+        case "idle:new-entry": {
+          const prompt = await storedPrompt();
+          if (prompt?.id !== message.id) return false;
+          await putPromptAway(message.id);
+          await setPendingIssue(null);
+          await openTimerWindow(idlePrefillQuery(prompt));
+          return true;
+        }
+        case "idle:take":
+          return answerPrompt(message.id, "discard_new_entry", { seconds: message.seconds, thresholdSeconds: message.thresholdSeconds });
         case "summary:get":
           return api.summary();
         case "entry:add": {
@@ -454,13 +462,16 @@ chrome.runtime.onMessage.addListener(
             (message.issue
               ? composeNotes(message.issue, settings.noteFormat)
               : "");
-          const { entry } = await api.addEntry({
+          const fields = {
             project_id: message.projectId,
             task_id: message.taskId,
             date: message.date,
             minutes: message.minutes,
             notes,
-          });
+          };
+          const { entry } = message.idle
+            ? await addIdleEntry(fields, message.idle)
+            : await api.addEntry(fields);
           if (message.issue) {
             await saveMappings(
               remember(
@@ -563,15 +574,6 @@ const ACTIVITY = "idleActivity";
 /** Local storage: the prompt on screen, so an answer after a worker restart still knows what it is about. */
 const PROMPT = "idlePrompt";
 
-/**
- * How long a close by the person waits before it counts as "keep". GNOME
- * closes a notification whose button was pressed, and Chrome reports that
- * close as the person's, sometimes before the button itself: read at once,
- * the "keep" raced the button's answer, and the server takes whichever
- * arrives first, so "Stop and remove" could leave the timer running.
- */
-export const CLOSE_GRACE_MS = 1500;
-
 export async function applyIdleSettings(): Promise<void> {
   if (!hasIdle()) return; // Safari: no idle API, no permission asked for
   const { idleMinutes: minutes } = await getSettings();
@@ -652,12 +654,21 @@ async function storedPrompt(): Promise<IdlePrompt | null> {
 
 /** An absence as the prompt words it: "8h 27m". */
 const idleSpan = (minutes: number): string =>
-  formatDurationHuman(minutes, {
+  formatSpan(minutes, {
     hour: t("unit_hour"),
     minute: t("unit_minute"),
     day: t("unit_day"),
     week: t("unit_week"),
   });
+
+/** When the person was away, as the prompt words it: "12:40 to 13:24". */
+function idleWhen(prompt: IdlePrompt): string {
+  const ends = awayEnds(prompt.since, prompt.until ?? null, chrome.i18n.getUILanguage());
+  if (!ends) return "";
+  return (prompt.absences ?? 1) > 1
+    ? t("idle_absences", String(prompt.absences), ends.from, ends.to)
+    : t("idle_range", ends.from, ends.to);
+}
 
 /** The notifications on screen, or still in the desktop's notification list. */
 const notificationsShown = (): Promise<object> =>
@@ -683,7 +694,8 @@ async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
     // before answering), it is replaced: creating a notification under an
     // id that is showing takes the old one down first.
     const shown = await notificationsShown();
-    if (prompt.id in shown && !promptOutdated(open, prompt)) return;
+    // One the person closed stays away too, until there is more to ask about.
+    if ((prompt.id in shown || open.putAway) && !promptOutdated(open, prompt)) return;
   } else if (open) {
     await forgetPrompt(open.id);
   }
@@ -697,15 +709,13 @@ async function showIdlePrompt(prompt: IdlePrompt): Promise<void> {
         type: "basic" as const,
         iconUrl: "icons/128.png",
         title: t("idle_title", span),
-        message: running?.project
-          ? t("idle_message", running.project)
-          : t("idle_message_plain"),
-        contextMessage: t("idle_click_new_entry", span),
+        message: [running?.project, idleWhen(prompt)].filter(Boolean).join("\n"),
+        contextMessage: t("idle_click"),
         requireInteraction: true,
         priority: 2,
       },
       // Firefox refuses a notification that carries buttons (src/platform.ts):
-      // there, click adds a new entry and closing keeps the time.
+      // there, clicking it opens the question with its answers.
       [
         { title: t("idle_remove_keep", span) },
         { title: t("idle_remove_stop", span) },
@@ -768,19 +778,75 @@ function answerPrompt(
   id: string,
   action: IdleAction,
   shown: { seconds?: number; thresholdSeconds?: number } = {},
-): Promise<void> {
+): Promise<boolean> {
   const answer = answerQueue.then(() => sendAnswer(id, action, shown));
-  answerQueue = answer.catch(() => undefined);
+  answerQueue = answer.then(() => undefined, () => undefined);
   return answer;
+}
+
+/**
+ * The notification went without an answer: the question stands (the popup and
+ * the toolbar mark still show it) and is not popped up again as it is. In the
+ * answer queue, because GNOME closes a notification whose button was pressed
+ * and Chrome reports that close as the person's, before or after the button:
+ * here it can neither overtake the button's answer nor bring the prompt back.
+ */
+function putPromptAway(id: string): Promise<void> {
+  answerQueue = answerQueue
+    .then(async () => {
+      const open = await storedPrompt();
+      if (open?.id === id) await chrome.storage.local.set({ [PROMPT]: { ...open, putAway: true } });
+    })
+    .catch(() => undefined);
+  return answerQueue;
+}
+
+/** Put the notification away and open the question with all its answers. */
+async function openQuestion(id: string): Promise<void> {
+  await putPromptAway(id);
+  await chrome.notifications.clear(id);
+  await openTimerWindow("ask=1");
+}
+
+/**
+ * A new entry that takes its time off the running timer: the server saves
+ * both or neither. In the answer queue, so it cannot cross another answer.
+ */
+function addIdleEntry(
+  fields: Parameters<typeof api.addEntry>[0],
+  shown: { id: string; seconds: number; thresholdSeconds?: number },
+): Promise<{ entry: Entry }> {
+  const saved = answerQueue.then(async () => {
+    const prompt = await storedPrompt();
+    if (prompt?.id !== shown.id) throw new Error(t("idle_changed"));
+    const settings = await getSettings();
+    const result = await api
+      .addEntry({
+        ...fields,
+        idle: {
+          entry_id: prompt.entryId,
+          idle_started_at: prompt.since,
+          idle_seconds: shown.seconds,
+          threshold_seconds: shown.thresholdSeconds ?? prompt.thresholdSeconds ?? thresholdSeconds(settings.idleMinutes),
+        },
+      })
+      .catch((e) => {
+        throw e instanceof ApiError && e.status === 409 ? new Error(t("idle_changed")) : e;
+      });
+    await forgetPrompt(shown.id);
+    return result;
+  });
+  answerQueue = saved.then(() => undefined, () => undefined);
+  return saved;
 }
 
 async function sendAnswer(
   id: string,
   action: IdleAction,
   shown: { seconds?: number; thresholdSeconds?: number },
-): Promise<void> {
+): Promise<boolean> {
   const prompt = await storedPrompt();
-  if (!prompt || prompt.id !== id) return;
+  if (!prompt || prompt.id !== id) return false;
   // The popup says which total it showed: the stored prompt may have grown
   // under the same id between the click and here, and the answer is to
   // what was read. The server refuses a total that is out of date.
@@ -803,17 +869,9 @@ async function sendAnswer(
     // that something else put up meanwhile: that one is newer.
     if (answer.stale) {
       if (!(await askAgain()) && !(await storedPrompt())) await showIdlePrompt(prompt);
-      return;
+      return false;
     }
-    // Only the first device to answer gets a span back, so only it opens the form.
-    const prefill =
-      action === "discard_new_entry" && answer.applied !== false && answer.idle
-        ? idlePrefill(answer.idle)
-        : null;
-    if (prefill) {
-      await setPendingIssue(null);
-      await openTimerWindow(idlePrefillQuery(prefill));
-    }
+    return answer.applied !== false;
   } catch (e) {
     // The answer did not reach the server: the question stands, so it is
     // kept (the popup and the toolbar mark show it) for another try.
@@ -880,15 +938,10 @@ if (hasIdle() && hasNotifications()) {
   chrome.notifications.onButtonClicked.addListener(
     (id, index) => void answerPrompt(id, idleActionForButton(index)),
   );
-  chrome.notifications.onClicked.addListener(
-    (id) => void answerPrompt(id, IDLE_ACTION_ON_CLICK),
-  );
-  // Closed by the person: keep the time, and say so, so the other devices
-  // stop asking. Unless a button or a click answers it meanwhile: on GNOME
-  // pressing one also closes it (CLOSE_GRACE_MS).
+  chrome.notifications.onClicked.addListener((id) => void openQuestion(id));
+  // Closed by the person: no answer, so nothing is sent.
   chrome.notifications.onClosed.addListener((id, byUser) => {
-    if (!byUser) return;
-    setTimeout(() => void answerPrompt(id, IDLE_ACTION_ON_CLOSE).catch(() => undefined), CLOSE_GRACE_MS);
+    if (byUser) void putPromptAway(id);
   });
 }
 

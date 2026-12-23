@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "Il timer su $1 ha continuato mentre eri via.",
+    "idle_range": {
+        "message": "Da $1 a $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Il timer ha continuato mentre eri via."
+    "idle_absences": {
+        "message": "$1 assenze tra $2 e $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Continua e rimuovi $1",
+        "message": "Rimuovi $1 e continua",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Ferma il timer e rimuovi $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Clicca per aggiungere $1 come nuova voce. Chiudi per mantenere il tempo.",
+        "message": "Rimuovi $1 e ferma il timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "Aggiungi $1 come nuova voce",
+        "message": "Aggiungi $1 come nuova voce e ferma il timer",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Ignora"
+        "message": "Ignora e continua"
+    },
+    "idle_later": {
+        "message": "Decidi più tardi"
+    },
+    "idle_changed": {
+        "message": "Il tempo di assenza è cambiato o ha già avuto una risposta. Non è stato salvato nulla."
+    },
+    "idle_click": {
+        "message": "Clicca per vedere tutte le scelte."
     },
     "options_idle_heading": {
         "message": "Rilevamento inattività"

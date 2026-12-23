@@ -9,6 +9,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 const calls: string[] = [];
 const idleState = vi.fn();
 const idleTimer = vi.fn();
+const addEntry = vi.fn();
 const reportActivity = vi.fn();
 const timesheet = vi.fn();
 
@@ -29,6 +30,7 @@ vi.mock('../src/api', () => {
             me: async () => ({}),
             idleState: (threshold?: number) => (calls.push('idleState'), idleState(threshold)),
             idleTimer: (payload: unknown) => (calls.push('idleTimer'), idleTimer(payload)),
+            addEntry: (payload: unknown) => (calls.push('addEntry'), addEntry(payload)),
             reportActivity: (at?: string) => (calls.push('activity'), reportActivity(at)),
         },
     };
@@ -73,7 +75,7 @@ let inputState = 'locked';
 
 (globalThis as unknown as { chrome: unknown }).chrome = {
     storage: { local: area(local), session: area(session), onChanged: { addListener: () => undefined } },
-    i18n: { getMessage: (key: string, subs: string[]) => [key, ...subs].join(' ') },
+    i18n: { getMessage: (key: string, subs: string[]) => [key, ...subs].join(' '), getUILanguage: () => 'en-GB' },
     action: { setBadgeText: async (o: { text: string }) => void (badgeText = o.text), setBadgeBackgroundColor: async () => undefined, setIcon: async () => undefined, setTitle: async () => undefined },
     tabs: { query: async () => [], sendMessage: async () => undefined, update: async () => undefined },
     windows: { get: async () => Promise.reject(new Error('closed')), create: async (o: { url: string }) => (windows.push(o.url), { id: 1 }), update: async () => undefined },
@@ -107,13 +109,14 @@ const settle = async () => {
     for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-const { CLOSE_GRACE_MS } = await import('../src/background');
+await import('../src/background');
 await settle();
 
 beforeEach(async () => {
     calls.length = 0;
     idleState.mockReset();
     idleTimer.mockReset();
+    addEntry.mockReset();
     reportActivity.mockReset().mockResolvedValue(undefined);
     for (const key of Object.keys(shown)) delete shown[key];
     for (const key of Object.keys(session)) delete session[key];
@@ -199,21 +202,67 @@ describe('answering', () => {
         expect(calls.filter((c) => c === 'idleTimer')).toHaveLength(1); // clearing it is not read as "keep"
     });
 
-    test('clicking it adds the stretch as a new entry: the form opens prefilled', async () => {
+    test('clicking it opens the question with all its answers, and answers nothing', async () => {
         await comeBack();
-        idleTimer.mockResolvedValue({ applied: true, entry: null, idle: { started_at: '2026-09-22T09:03:00', ended_at: '2026-09-22T11:03:00', minutes: 120 } });
         listeners.clicked(PROMPT_ID as never);
         await settle();
-        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_new_entry' }));
-        expect(windows).toEqual(['popup.html?window=1&date=2026-09-22&minutes=120']);
+        expect(idleTimer).not.toHaveBeenCalled();
+        expect(windows).toEqual(['popup.html?ask=1']);
+        expect(shown[PROMPT_ID]).toBeUndefined();
+        expect(local.idlePrompt).toMatchObject({ id: PROMPT_ID, putAway: true });
     });
 
-    test('answered first elsewhere: no form', async () => {
+    test('add as a new entry only opens the form: nothing is sent and the question stands', async () => {
         await comeBack();
-        idleTimer.mockResolvedValue({ applied: false, entry: null, idle: null });
-        listeners.clicked(PROMPT_ID as never);
-        await settle();
-        expect(windows).toEqual([]);
+        await ask({ type: 'idle:new-entry', id: PROMPT_ID });
+        expect(windows).toHaveLength(1);
+        expect(windows[0]).toContain(`date=2026-09-22&minutes=120&idle=${PROMPT_ID}`);
+        expect(idleTimer).not.toHaveBeenCalled();
+        expect(local.idlePrompt).toMatchObject({ id: PROMPT_ID });
+    });
+
+    test('saving that form takes the time, once', async () => {
+        await comeBack();
+        idleTimer.mockResolvedValue({ applied: true, entry: null, idle: { started_at: '2026-09-22T09:03:00', ended_at: '2026-09-22T11:03:00', minutes: 120 } });
+        const taken = await ask({ type: 'idle:take', id: PROMPT_ID, seconds: 7200, thresholdSeconds: 600 });
+        expect(taken).toBe(true);
+        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_new_entry', idle_seconds: 7200 }));
+        expect(local.idlePrompt).toBeUndefined();
+        expect(await ask({ type: 'idle:take', id: PROMPT_ID, seconds: 7200 })).toBe(false);
+        expect(idleTimer).toHaveBeenCalledTimes(1);
+    });
+
+    test('the entry and the answer go in one request where the workspace takes them together', async () => {
+        await comeBack();
+        const { ApiError } = await import('../src/api');
+        const save = { type: 'entry:add', issue: null, projectId: 'p1', taskId: null, date: '2026-09-22', minutes: 120, notes: 'Call', idle: { id: PROMPT_ID, seconds: 7200, thresholdSeconds: 600 } };
+        // refused (an approved week, more than 24 hours): the question stands
+        addEntry.mockRejectedValueOnce(new ApiError('This week has been approved and is locked.', 422));
+        await expect(ask(save)).rejects.toThrow('approved');
+        expect(local.idlePrompt).toMatchObject({ id: PROMPT_ID });
+
+        addEntry.mockRejectedValueOnce(new ApiError('conflict', 409));
+        await expect(ask(save)).rejects.toThrow('idle_changed');
+
+        addEntry.mockResolvedValue({ entry: { ...running, id: '01K-N', timer_started_at: null } });
+        await ask(save);
+        expect(addEntry).toHaveBeenLastCalledWith(
+            expect.objectContaining({ minutes: 120, idle: { entry_id: '01K-A', idle_started_at: pending.idle_since, idle_seconds: 7200, threshold_seconds: 600 } }),
+        );
+        expect(idleTimer).not.toHaveBeenCalled();
+        expect(local.idlePrompt).toBeUndefined();
+        // the same question is never answered twice
+        await expect(ask(save)).rejects.toThrow('idle_changed');
+        expect(addEntry).toHaveBeenCalledTimes(3);
+    });
+
+    test.each([
+        ['answered first elsewhere', { applied: false, entry: null, idle: null }],
+        ['more is pending than the form showed', { applied: false, stale: true, entry: null, idle: null }],
+    ])('the time is not taken when %s', async (_, reply) => {
+        await comeBack();
+        idleTimer.mockResolvedValue(reply);
+        expect(await ask({ type: 'idle:take', id: PROMPT_ID, seconds: 7200 })).toBe(false);
     });
 
     // What the owner reported (2026-12-21, GNOME): "Stop and remove" left the
@@ -229,21 +278,28 @@ describe('answering', () => {
         if (buttonFirst) listeners.button(PROMPT_ID as never, 1 as never);
         listeners.closed(PROMPT_ID as never, true as never);
         if (!buttonFirst) listeners.button(PROMPT_ID as never, 1 as never);
-        await new Promise((r) => setTimeout(r, CLOSE_GRACE_MS + 50));
         await settle();
+        expect(local.idlePrompt).toBeUndefined();
         expect(idleTimer).toHaveBeenCalledTimes(1);
         expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'discard_stop' }));
     });
 
-    test('closing it keeps the time, and says so', async () => {
+    test('closing it answers nothing: the question stays, and is not popped up again until its total grows', async () => {
         await comeBack();
-        idleTimer.mockResolvedValue({ applied: true, entry: running, idle: null });
+        delete shown[PROMPT_ID];
         listeners.closed(PROMPT_ID as never, true as never);
         await settle();
-        expect(idleTimer).not.toHaveBeenCalled(); // a button may still be on its way
-        await new Promise((r) => setTimeout(r, CLOSE_GRACE_MS + 50));
+        expect(idleTimer).not.toHaveBeenCalled();
+        expect(local.idlePrompt).toMatchObject({ id: PROMPT_ID });
+        expect(badgeText).toBe('!');
+
+        await comeBack();
+        expect(shown[PROMPT_ID]).toBeUndefined();
+
+        idleState.mockResolvedValue({ ...pending, idle_seconds: 9000 });
+        listeners.idle('active' as never);
         await settle();
-        expect(idleTimer).toHaveBeenCalledWith(expect.objectContaining({ action: 'keep', entry_id: '01K-A' }));
+        expect(shown[PROMPT_ID].title).toBe('idle_title 2unit_hour 30unit_minute');
     });
 });
 

@@ -38,8 +38,8 @@ Alt+Shift+N starts a timer for the page you are on — and can be changed at
 
 **Idle detection**, on by default: while a timer runs and Chrome reports the machine idle (ten
 minutes without input; change it in the settings), coming back shows a notification with the
-desktop's choices — remove the idle time and keep timing, remove it and stop, or dismiss to keep
-it. **Insights** (the chart button in the header) is the desktop's Insights panel: today,
+desktop's first two choices: remove the idle time and keep timing, or remove it and stop. Clicking
+it opens the question with all four. Closing it answers nothing: the question stays in the popup. **Insights** (the chart button in the header) is the desktop's Insights panel: today,
 yesterday, this and last week, this month, billable share, uninvoiced time and money, and hours
 per day this month and per month this year, counting up with the running timer.
 

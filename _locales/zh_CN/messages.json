@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "您离开期间，$1 的计时器一直在运行。",
+    "idle_range": {
+        "message": "$1 至 $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "您离开期间，计时器一直在运行。"
+    "idle_absences": {
+        "message": "$2 至 $3 之间离开 $1 次",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "继续计时并移除 $1",
+        "message": "移除 $1 并继续计时",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "停止计时并移除 $1",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "点击将 $1 添加为新条目；关闭即保留该时间。",
+        "message": "移除 $1 并停止计时",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "将 $1 添加为新条目",
+        "message": "将 $1 添加为新条目并停止计时",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "忽略"
+        "message": "忽略并继续计时"
+    },
+    "idle_later": {
+        "message": "稍后决定"
+    },
+    "idle_changed": {
+        "message": "离开时间已变化或已被处理。未保存任何内容。"
+    },
+    "idle_click": {
+        "message": "点击查看所有选项。"
     },
     "options_idle_heading": {
         "message": "闲置检测"

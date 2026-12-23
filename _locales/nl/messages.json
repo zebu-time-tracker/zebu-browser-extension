@@ -335,19 +335,33 @@
             }
         }
     },
-    "idle_message": {
-        "message": "De timer op $1 liep door terwijl je weg was.",
+    "idle_range": {
+        "message": "$1 tot $2",
         "placeholders": {
             "1": {
                 "content": "$1"
+            },
+            "2": {
+                "content": "$2"
             }
         }
     },
-    "idle_message_plain": {
-        "message": "Je timer liep door terwijl je weg was."
+    "idle_absences": {
+        "message": "$1 keer afwezig tussen $2 en $3",
+        "placeholders": {
+            "1": {
+                "content": "$1"
+            },
+            "2": {
+                "content": "$2"
+            },
+            "3": {
+                "content": "$3"
+            }
+        }
     },
     "idle_remove_keep": {
-        "message": "Doortellen en $1 verwijderen",
+        "message": "$1 verwijderen en doorgaan",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -355,15 +369,7 @@
         }
     },
     "idle_remove_stop": {
-        "message": "Timer stoppen en $1 verwijderen",
-        "placeholders": {
-            "1": {
-                "content": "$1"
-            }
-        }
-    },
-    "idle_click_new_entry": {
-        "message": "Klik om $1 als nieuwe invoer toe te voegen. Sluit om de tijd te houden.",
+        "message": "$1 verwijderen en timer stoppen",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -371,7 +377,7 @@
         }
     },
     "idle_new_entry": {
-        "message": "$1 toevoegen als nieuwe registratie",
+        "message": "$1 toevoegen als nieuwe registratie en timer stoppen",
         "placeholders": {
             "1": {
                 "content": "$1"
@@ -379,7 +385,16 @@
         }
     },
     "idle_keep": {
-        "message": "Negeren"
+        "message": "Negeren en doorgaan"
+    },
+    "idle_later": {
+        "message": "Later beslissen"
+    },
+    "idle_changed": {
+        "message": "De afwezigheid is veranderd of al beantwoord. Er is niets opgeslagen."
+    },
+    "idle_click": {
+        "message": "Klik om alle keuzes te zien."
     },
     "options_idle_heading": {
         "message": "Inactiviteit detecteren"
