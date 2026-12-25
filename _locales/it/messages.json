@@ -260,10 +260,10 @@
         "message": "Riprendi"
     },
     "popup_last_active": {
-        "message": "Ultimo timer"
+        "message": "Ultimo timer attivo"
     },
     "popup_start_new_timer": {
-        "message": "Avvia nuovo timer"
+        "message": "Avvia nuovo"
     },
     "popup_presets": {
         "message": "Modelli"

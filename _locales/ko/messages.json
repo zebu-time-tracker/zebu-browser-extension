@@ -260,10 +260,10 @@
         "message": "다시 시작"
     },
     "popup_last_active": {
-        "message": "마지막 타이머"
+        "message": "마지막으로 실행한 타이머"
     },
     "popup_start_new_timer": {
-        "message": "새 타이머 시작"
+        "message": "새로 시작"
     },
     "popup_presets": {
         "message": "프리셋"

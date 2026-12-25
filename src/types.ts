@@ -172,13 +172,13 @@ export type Message =
     | { type: 'page:issue' }
     // the day list and its edits (board #267)
     | { type: 'sheet:get'; date: string }
-    | { type: 'timer:resume'; entryId: string; projectId: string }
+    | { type: 'timer:resume'; entryId: string; projectId: string; keepDate?: boolean }
     // `idle`: the question this entry takes its time from, answered in the same request
     | { type: 'entry:add'; issue: Issue | null; projectId: string; taskId: string | null; date: string; minutes: number; notes: string; idle?: { id: string; seconds: number; thresholdSeconds?: number } }
     | { type: 'entry:update'; id: string; projectId: string; taskId: string | null; notes: string; date: string; minutes: number | null }
     | { type: 'entry:delete'; id: string }
     // the last timer, resumed (board #268)
-    | { type: 'timer:resume-last' }
+    | { type: 'timer:start-again' }
     // the summary view (board #269)
     | { type: 'summary:get' }
     // idle time nobody has answered for, shown in the popup as well as in the notification

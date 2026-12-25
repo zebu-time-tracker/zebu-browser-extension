@@ -260,10 +260,10 @@
         "message": "再開"
     },
     "popup_last_active": {
-        "message": "前回のタイマー"
+        "message": "最後に動かしたタイマー"
     },
     "popup_start_new_timer": {
-        "message": "新しいタイマーを開始"
+        "message": "新しく開始"
     },
     "popup_presets": {
         "message": "プリセット"

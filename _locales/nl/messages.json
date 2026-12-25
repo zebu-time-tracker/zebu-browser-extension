@@ -260,10 +260,10 @@
         "message": "Hervatten"
     },
     "popup_last_active": {
-        "message": "Laatste timer"
+        "message": "Laatst gelopen timer"
     },
     "popup_start_new_timer": {
-        "message": "Nieuwe timer starten"
+        "message": "Nieuwe starten"
     },
     "popup_presets": {
         "message": "Sjablonen"

@@ -260,10 +260,10 @@
         "message": "Wznów"
     },
     "popup_last_active": {
-        "message": "Ostatni timer"
+        "message": "Ostatnio uruchomiony timer"
     },
     "popup_start_new_timer": {
-        "message": "Uruchom nowy stoper"
+        "message": "Zacznij nowy"
     },
     "popup_presets": {
         "message": "Szablony"

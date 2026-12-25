@@ -260,10 +260,10 @@
         "message": "Fortsetzen"
     },
     "popup_last_active": {
-        "message": "Letzter Timer"
+        "message": "Zuletzt gelaufener Timer"
     },
     "popup_start_new_timer": {
-        "message": "Neuen Timer starten"
+        "message": "Neuen starten"
     },
     "popup_presets": {
         "message": "Vorlagen"

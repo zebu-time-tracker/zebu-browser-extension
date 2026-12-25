@@ -260,10 +260,10 @@
         "message": "Reprendre"
     },
     "popup_last_active": {
-        "message": "Dernier minuteur"
+        "message": "Dernier minuteur actif"
     },
     "popup_start_new_timer": {
-        "message": "Démarrer un nouveau minuteur"
+        "message": "Nouveau minuteur"
     },
     "popup_presets": {
         "message": "Modèles"

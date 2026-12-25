@@ -260,10 +260,10 @@
         "message": "Retomar"
     },
     "popup_last_active": {
-        "message": "Último temporizador"
+        "message": "Último temporizador ativo"
     },
     "popup_start_new_timer": {
-        "message": "Iniciar novo timer"
+        "message": "Iniciar novo"
     },
     "popup_presets": {
         "message": "Modelos"

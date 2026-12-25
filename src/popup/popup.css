@@ -810,116 +810,63 @@ textarea:focus {
     font-weight: 600;
     white-space: nowrap;
 }
-.resume-last {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
-    padding: 6px 12px 10px;
-    background: var(--bg-raised);
-    border-color: var(--border);
-}
-.resume-last:hover {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-}
-/* "Last timer" on top; client over project, as an entry row, with the action on the right (board #411). */
-.resume-divider {
-    border-top-color: var(--border);
-    margin: 0 -12px;
-}
-.resume-heading {
-    text-align: center;
-    color: var(--muted);
-    font-size: 10px;
-    line-height: 1.2;
-}
-.resume-row {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-.resume-text {
-    font-size: 13px;
-    gap: 2px;
-}
-.resume-action {
+/* The last timer, as a card: what it was and its time, with the two ways to go on attached below. */
+.last-timer {
     flex: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: #fff;
-    font-size: 13px;
-}
-/* An earlier day's timer: its details, with the two ways to go on attached below. */
-.sheet.new-day {
-    position: relative;
-    padding: 0;
-    gap: 0;
+    margin: 10px 10px 0;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--bg-raised);
     overflow: hidden;
 }
-.new-day-head {
-    padding: 12px 40px 0 16px;
+.last-timer-head {
+    padding: 8px 12px 0;
     color: var(--muted);
     font-size: 11px;
 }
-.new-day-work {
+.last-timer-work {
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: 6px 16px 16px;
+    padding: 4px 12px 10px;
 }
-.new-day-time {
+.last-timer-work .resume-text {
+    font-size: 13px;
+    gap: 2px;
+}
+.last-timer-time {
     flex: none;
     font-size: 15px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
-.new-day-actions {
+.last-timer-actions {
     display: flex;
     border-top: 1px solid var(--border);
 }
-.new-day-actions button {
+.last-timer-actions button {
     flex: 1;
-    min-height: 46px;
-    padding: 8px 12px;
+    min-height: 38px;
+    padding: 6px 12px;
     text-align: center;
     font-weight: 600;
 }
-.new-day-actions button:hover {
+.last-timer-actions button:hover {
     background: var(--accent-soft);
 }
-.new-day-actions .new-day-start {
+.last-timer-actions .last-timer-main {
     background: var(--accent);
     color: #fff;
 }
-.new-day-actions .new-day-start:hover {
+.last-timer-actions .last-timer-main:hover {
     background: var(--header-from);
 }
-.new-day-actions button:focus-visible {
+.last-timer-actions button:disabled {
+    opacity: 0.6;
+}
+.last-timer-actions button:focus-visible {
     outline: 2px solid var(--text);
     outline-offset: -4px;
-}
-.sheet-close {
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 26px;
-    height: 26px;
-    border: none;
-    border-radius: 6px;
-    background: none;
-    color: var(--muted);
-    font-size: 18px;
-    line-height: 1;
-    cursor: pointer;
-}
-.sheet-close:hover {
-    background: var(--border);
-    color: inherit;
 }
 
 /* ---- footer ---- */

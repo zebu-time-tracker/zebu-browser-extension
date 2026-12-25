@@ -260,10 +260,10 @@
         "message": "继续"
     },
     "popup_last_active": {
-        "message": "上一个计时器"
+        "message": "上次运行的计时器"
     },
     "popup_start_new_timer": {
-        "message": "开始新的计时"
+        "message": "新建计时"
     },
     "popup_presets": {
         "message": "预设"

@@ -63,14 +63,6 @@ export const lastTimerFor = (stored: unknown, workspace: string): LastTimer | nu
 };
 
 /**
- * What the ▶ bar offers for `last` on `today`. The same day resumes the
- * entry; an earlier one starts a new timer today, so saying "Resume" would
- * promise the wrong thing (board #361).
- */
-export const resumeLabelKey = (last: Pick<LastTimer, 'date'>, today: string): 'popup_resume' | 'popup_start_new_timer' =>
-    last.date === today ? 'popup_resume' : 'popup_start_new_timer';
-
-/**
  * The bar's project line, "Project, Task" (board #411); the client sits
  * above it on its own line, as on an entry row.
  */

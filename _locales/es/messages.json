@@ -260,10 +260,10 @@
         "message": "Reanudar"
     },
     "popup_last_active": {
-        "message": "Último temporizador"
+        "message": "Último temporizador activo"
     },
     "popup_start_new_timer": {
-        "message": "Iniciar temporizador nuevo"
+        "message": "Empezar otro"
     },
     "popup_presets": {
         "message": "Plantillas"

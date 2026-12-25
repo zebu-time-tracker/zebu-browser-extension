@@ -159,8 +159,9 @@ export const api = {
      * a timer started elsewhere shows up in seconds rather than a minute.
      */
     pulse: () => request<Pulse>('GET', '/timer/pulse'),
-    /** `entry_id` resumes that entry instead of creating one; either way any running timer stops first. */
-    startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string }) =>
+    /** `entry_id` resumes that entry instead of creating one; either way any running timer stops first.
+     * An earlier day's entry is only resumed on its own day with `keep_date`; without it the server starts a fresh one today. */
+    startTimer: (payload: { project_id: string; task_id?: string | null; notes?: string | null; entry_id?: string; keep_date?: boolean }) =>
         request<{ entry: Entry }>('POST', '/timer/start', payload),
     stopTimer: () => request<{ entry: Entry | null }>('POST', '/timer/stop', {}),
     /** This machine saw input while a timer runs (board #333); the server throttles, a report a minute is plenty. Always 204. */

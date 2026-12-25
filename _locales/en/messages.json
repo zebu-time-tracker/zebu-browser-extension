@@ -260,10 +260,10 @@
         "message": "Resume"
     },
     "popup_last_active": {
-        "message": "Last timer"
+        "message": "Last running timer"
     },
     "popup_start_new_timer": {
-        "message": "Start new timer"
+        "message": "Start new"
     },
     "popup_presets": {
         "message": "Presets"
