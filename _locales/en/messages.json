@@ -260,10 +260,10 @@
         "message": "Resume"
     },
     "popup_last_active": {
-        "message": "Last timer"
+        "message": "Last running timer"
     },
     "popup_start_new_timer": {
-        "message": "Start new timer"
+        "message": "Start new"
     },
     "popup_presets": {
         "message": "Presets"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budget"
     },
-    "newday_body": {
-        "message": "Resume the old timer from $WHEN$ or start a new timer today?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "New timer"
     },
     "newday_resume_old": {
         "message": "Resume old timer"

@@ -1,4 +1,4 @@
-import { lastTimerFor, lastTimerFrom, lastTimerIsOnlyEntry, resumeLabelKey, resumeWork } from '../src/lastTimer';
+import { lastTimerFor, lastTimerFrom, lastTimerIsOnlyEntry, resumeWork } from '../src/lastTimer';
 import type { Entry, ProjectOption } from '../src/types';
 
 const entry: Entry = { id: 'e1', date: '2026-09-18', minutes: 5, notes: 'Footer', project: 'Billing API', project_id: 'p2', task: 'Development', task_id: 't1', is_billable: true, locked: false, timer_started_at: null };
@@ -18,17 +18,18 @@ test('junk in storage is nothing to resume', () => {
     expect(lastTimerFor({ entry_id: 'e1', project_id: 'p', date: '2026-09-18', workspace: 'w', task_id: 7 }, 'w')).toMatchObject({ task_id: null, notes: null });
 });
 
-test('the bar resumes a timer from today and starts afresh on an older one (board #361)', () => {
-    expect(resumeLabelKey({ date: '2026-09-22' }, '2026-09-22')).toBe('popup_resume');
-    expect(resumeLabelKey({ date: '2026-09-18' }, '2026-09-22')).toBe('popup_start_new_timer');
-});
-
 const projects: ProjectOption[] = [{ id: 'p2', name: 'Billing API', code: null, client: 'Acme Corp', tasks: [] }];
 
 test('the client is remembered from the project list (board #411)', () => {
     expect(lastTimerFrom(entry, 'w', projects).client).toBe('Acme Corp');
     expect(lastTimerFrom(entry, 'w').client).toBeNull();
     expect(lastTimerFrom({ ...entry, project_id: 'gone' }, 'w', projects).client).toBeNull();
+});
+
+test('the time is remembered, and a value stored without it has none', () => {
+    const last = lastTimerFrom(entry, 'w');
+    expect(last.minutes).toBe(5);
+    expect(lastTimerFor({ ...last, minutes: undefined }, 'w')?.minutes).toBeNull();
 });
 
 test('a value stored before the client was still reads back', () => {

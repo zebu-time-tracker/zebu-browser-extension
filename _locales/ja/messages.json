@@ -260,10 +260,10 @@
         "message": "再開"
     },
     "popup_last_active": {
-        "message": "前回のタイマー"
+        "message": "最後に動かしたタイマー"
     },
     "popup_start_new_timer": {
-        "message": "新しいタイマーを開始"
+        "message": "新しく開始"
     },
     "popup_presets": {
         "message": "プリセット"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "予算"
     },
-    "newday_body": {
-        "message": "$WHEN$の古いタイマーを再開しますか？それとも今日新しいタイマーを開始しますか？",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "新しいタイマー"
     },
     "newday_resume_old": {
         "message": "古いタイマーを再開"

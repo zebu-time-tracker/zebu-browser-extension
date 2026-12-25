@@ -260,10 +260,10 @@
         "message": "继续"
     },
     "popup_last_active": {
-        "message": "上一个计时器"
+        "message": "上次运行的计时器"
     },
     "popup_start_new_timer": {
-        "message": "开始新的计时"
+        "message": "新建计时"
     },
     "popup_presets": {
         "message": "预设"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "预算"
     },
-    "newday_body": {
-        "message": "继续$WHEN$的旧计时，还是今天开始新的计时？",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "新计时器"
     },
     "newday_resume_old": {
         "message": "继续旧计时"

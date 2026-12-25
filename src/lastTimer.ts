@@ -15,6 +15,8 @@ export interface LastTimer {
     client: string | null;
     task: string | null;
     date: string;
+    /** What the entry held when last seen. Values stored before this was kept have none. */
+    minutes: number | null;
     /** The timer only means something on the workspace it came from. */
     workspace: string;
 }
@@ -29,6 +31,7 @@ export const lastTimerFrom = (entry: Entry, workspace: string, projects: Project
     client: projects.find((p) => p.id === entry.project_id)?.client ?? null,
     task: entry.task,
     date: entry.date,
+    minutes: entry.minutes,
     workspace,
 });
 
@@ -52,19 +55,12 @@ export const lastTimerFor = (stored: unknown, workspace: string): LastTimer | nu
         client: strOrNull(s.client),
         task: strOrNull(s.task),
         date: str(s.date),
+        minutes: typeof s.minutes === 'number' ? s.minutes : null,
         workspace: str(s.workspace),
     };
     if (!last.entry_id || !last.project_id || !last.date || !workspace || last.workspace !== workspace) return null;
     return last;
 };
-
-/**
- * What the ▶ bar offers for `last` on `today`. The same day resumes the
- * entry; an earlier one starts a new timer today, so saying "Resume" would
- * promise the wrong thing (board #361).
- */
-export const resumeLabelKey = (last: Pick<LastTimer, 'date'>, today: string): 'popup_resume' | 'popup_start_new_timer' =>
-    last.date === today ? 'popup_resume' : 'popup_start_new_timer';
 
 /**
  * The bar's project line, "Project, Task" (board #411); the client sits
