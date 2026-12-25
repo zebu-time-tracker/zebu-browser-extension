@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "예산"
     },
-    "newday_body": {
-        "message": "$WHEN$의 이전 타이머를 다시 시작할까요, 아니면 오늘 새 타이머를 시작할까요?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "새 타이머"
     },
     "newday_resume_old": {
         "message": "이전 타이머 재개"

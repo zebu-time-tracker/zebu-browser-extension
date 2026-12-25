@@ -844,18 +844,55 @@ textarea:focus {
 }
 .resume-action {
     flex: none;
-    color: var(--accent);
-    font-size: 12px;
-    font-weight: 600;
-    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
 }
-.newday-sheet {
+/* An earlier day's timer: its details, with the two ways to go on attached below. */
+.sheet.new-day {
     position: relative;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
 }
-.newday-body {
-    margin: 0;
-    padding-right: 24px;
-    line-height: 1.4;
+.new-day-head {
+    padding: 12px 40px 0 16px;
+    color: var(--muted);
+    font-size: 11px;
+}
+.new-day-work {
+    padding: 6px 16px 16px;
+}
+.new-day-actions {
+    display: flex;
+    border-top: 1px solid var(--border);
+}
+.new-day-actions button {
+    flex: 1;
+    min-height: 46px;
+    padding: 8px 12px;
+    text-align: center;
+    font-weight: 600;
+}
+.new-day-actions button:hover {
+    background: var(--accent-soft);
+}
+.new-day-actions .new-day-start {
+    background: var(--accent);
+    color: #fff;
+}
+.new-day-actions .new-day-start:hover {
+    background: var(--header-from);
+}
+.new-day-actions button:focus-visible {
+    outline: 2px solid var(--text);
+    outline-offset: -4px;
 }
 .sheet-close {
     position: absolute;
@@ -874,12 +911,6 @@ textarea:focus {
 .sheet-close:hover {
     background: var(--border);
     color: inherit;
-}
-.newday-head {
-    padding: 10px 12px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    display: flex;
 }
 
 /* ---- footer ---- */
@@ -966,9 +997,39 @@ textarea:focus {
     flex: 1;
     font-size: 12px;
 }
+/* the date, with a way back to today inside the field, before the calendar icon */
+.sheet-date-field {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+.sheet-date-field .sheet-date {
+    height: 52px;
+    min-width: 0;
+}
 .sheet-today {
-    flex: none;
-    font-size: 12px;
+    position: absolute;
+    top: 50%;
+    right: 40px;
+    transform: translateY(-50%);
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+.sheet-today:hover {
+    background: var(--accent);
+    color: #fff;
+}
+/* Safari's engine draws no calendar icon in the field */
+@supports (font: -apple-system-body) {
+    .sheet-today {
+        right: 10px;
+    }
 }
 .duration {
     width: 74px;

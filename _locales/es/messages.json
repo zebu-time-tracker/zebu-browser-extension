@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Presupuesto"
     },
-    "newday_body": {
-        "message": "¿Reanudar el temporizador de $WHEN$ o iniciar uno nuevo hoy?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nuevo temporizador"
     },
     "newday_resume_old": {
         "message": "Reanudar el anterior"

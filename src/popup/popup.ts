@@ -337,7 +337,10 @@ function resumeText(l: LastTimer): HTMLElement {
     ]);
 }
 
-/** The desktop's ▶ Resume bar: one click on the last timer when nothing runs. */
+/** "Last timer", and from which day when that is not today. */
+const lastTimerHeading = (l: LastTimer): string =>
+    l.date === today() ? t('popup_last_active') : `${t('popup_last_active')} · ${relativeDay(l.date, today(), chrome.i18n.getUILanguage())}`;
+
 /** The ▶ bar shows, unless the day on show lists only that timer's own entry (board #450). */
 const showResumeBar = (): boolean =>
     !state.running && !!last && !lastTimerIsOnlyEntry(last, sheet.entries.filter((e) => e.date === selectedDate), selectedDate);
@@ -345,10 +348,11 @@ const showResumeBar = (): boolean =>
 function resumeBar(): HTMLElement | '' {
     if (!showResumeBar() || !last) return '';
     const l = last;
-    const button = el('button', { type: 'button', class: 'running-elsewhere resume-last' }, [
-        el('span', { class: 'resume-heading', text: t('popup_last_active') }),
+    const label = t(resumeLabelKey(l, today()));
+    const button = el('button', { type: 'button', class: 'running-elsewhere resume-last', title: label }, [
+        el('span', { class: 'resume-heading', text: lastTimerHeading(l) }),
         el('span', { class: 're-divider resume-divider' }),
-        el('span', { class: 'resume-row' }, [resumeText(l), el('span', { class: 'resume-action', text: `▶ ${t(resumeLabelKey(l, today()))}` })]),
+        el('span', { class: 'resume-row' }, [resumeText(l), el('span', { class: 'resume-action', role: 'img', 'aria-label': label, text: '▶' })]),
     ]);
     button.addEventListener('click', resumeLast);
     return button;
@@ -594,7 +598,7 @@ function entriesList(): HTMLElement {
     if (!entries.length) {
         const empty = el('div', { class: `empty${state.running || showResumeBar() ? ' raised' : ''}` });
         if (!sheet.weekLocked) {
-            const add = el('button', { type: 'button', class: 'btn-outline', text: selectedDate === today() ? t('popup_start') : t('popup_add_entry') });
+            const add = el('button', { type: 'button', class: 'btn-outline', text: selectedDate === today() ? t('popup_new_timer') : t('popup_add_entry') });
             add.addEventListener('click', () => openForm(null));
             empty.append(add);
         }
@@ -634,8 +638,7 @@ function footer(): HTMLElement {
 
 /**
  * The last timer is from an earlier day (board #411): resume that entry on its
- * own date, or start a fresh one today. Only the "when" is bold; the sentence
- * around it is split on a sentinel, so no data goes through innerHTML.
+ * own date, or start a fresh one today.
  */
 function newDaySheet(): HTMLElement {
     const close = () => {
@@ -645,20 +648,16 @@ function newDaySheet(): HTMLElement {
     const x = el('button', { type: 'button', class: 'sheet-close', 'aria-label': t('popup_close'), title: t('popup_close'), text: '×' });
     x.addEventListener('click', close);
     const l = last;
-    const resumeOld = el('button', { type: 'button', class: 'btn-outline', text: t('newday_resume_old') });
+    const resumeOld = el('button', { type: 'button', text: t('newday_resume_old') });
     if (l) resumeOld.addEventListener('click', () => void act(() => call<State>({ type: 'timer:resume', entryId: l.entry_id, projectId: l.project_id }).then((s) => showEntry(s.running)), undefined, resumeOld));
-    const startToday = el('button', { type: 'button', class: 'btn-primary', text: t('newday_start_today') });
+    const startToday = el('button', { type: 'button', class: 'new-day-start', text: `▶ ${t('newday_start_today')}` });
     startToday.addEventListener('click', () => void act(() => call<State>({ type: 'timer:resume-last' }).then((s) => showEntry(s.running)), undefined, startToday));
-    const SENTINEL = '\uE000';
-    const [before, after = ''] = t('newday_body', SENTINEL).split(SENTINEL);
-    const when = l ? relativeDay(l.date, today(), chrome.i18n.getUILanguage()) : '';
-    const body = el('p', { class: 'newday-body' }, [before, el('strong', { text: when }), after]);
     const overlay = el('div', { class: 'sheet-overlay' }, [
-        el('div', { class: 'sheet newday-sheet' }, [
+        el('div', { class: 'sheet new-day' }, [
             x,
-            body,
-            l ? el('div', { class: 'newday-head' }, [resumeText(l)]) : '',
-            el('div', { class: 'sheet-actions' }, [resumeOld, startToday]),
+            l ? el('p', { class: 'new-day-head', text: lastTimerHeading(l) }) : '',
+            l ? el('div', { class: 'new-day-work' }, [resumeText(l)]) : '',
+            el('div', { class: 'new-day-actions' }, [resumeOld, startToday]),
         ]),
     ]);
     overlay.addEventListener('click', (e) => {
@@ -694,7 +693,7 @@ function entrySheet(): HTMLElement {
 
     const date = el('input', { type: 'date', class: 'sheet-date' });
     date.value = editing ? editing.date : selectedDate;
-    const todayButton = el('button', { type: 'button', class: 'link sheet-today', tabindex: '-1', text: t('header_today') });
+    const todayButton = el('button', { type: 'button', class: 'sheet-today', tabindex: '-1', text: t('header_today') });
     todayButton.addEventListener('click', () => {
         date.value = today();
         date.dispatchEvent(new Event('change'));
@@ -722,7 +721,7 @@ function entrySheet(): HTMLElement {
         submit.disabled = !projectId;
         notice.textContent = t('popup_switch_note', state.running?.project ?? '');
         notice.hidden = !(state.running && !editing && !logging);
-        todayButton.disabled = date.value === today();
+        todayButton.hidden = date.value === today();
     };
     duration.addEventListener('input', syncSubmit);
     date.addEventListener('change', syncSubmit);
@@ -891,7 +890,7 @@ function entrySheet(): HTMLElement {
         picker.el,
         tasksField.el,
         presetButton,
-        el('div', { class: 'sheet-row' }, [date, todayButton, editing?.timer_started_at ? el('span', { class: 'sheet-dot', title: t('popup_timer_running') }) : '', duration]),
+        el('div', { class: 'sheet-row' }, [el('div', { class: 'sheet-date-field' }, [date, todayButton]), editing?.timer_started_at ? el('span', { class: 'sheet-dot', title: t('popup_timer_running') }) : '', duration]),
         notes,
         notice,
         error,

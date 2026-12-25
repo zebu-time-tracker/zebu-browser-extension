@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "予算"
     },
-    "newday_body": {
-        "message": "$WHEN$の古いタイマーを再開しますか？それとも今日新しいタイマーを開始しますか？",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "新しいタイマー"
     },
     "newday_resume_old": {
         "message": "古いタイマーを再開"

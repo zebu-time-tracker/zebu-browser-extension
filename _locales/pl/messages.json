@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budżet"
     },
-    "newday_body": {
-        "message": "Wznowić stary stoper ($WHEN$) czy uruchomić dziś nowy?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nowy timer"
     },
     "newday_resume_old": {
         "message": "Wznów stary"

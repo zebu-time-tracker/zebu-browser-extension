@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budget"
     },
-    "newday_body": {
-        "message": "De oude timer van $WHEN$ hervatten of vandaag een nieuwe starten?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nieuwe timer"
     },
     "newday_resume_old": {
         "message": "Oude timer hervatten"
