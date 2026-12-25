@@ -867,7 +867,16 @@ textarea:focus {
     font-size: 11px;
 }
 .new-day-work {
+    display: flex;
+    align-items: center;
+    gap: 12px;
     padding: 6px 16px 16px;
+}
+.new-day-time {
+    flex: none;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
 }
 .new-day-actions {
     display: flex;

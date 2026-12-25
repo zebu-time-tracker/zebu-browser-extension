@@ -31,6 +31,12 @@ test('the client is remembered from the project list (board #411)', () => {
     expect(lastTimerFrom({ ...entry, project_id: 'gone' }, 'w', projects).client).toBeNull();
 });
 
+test('the time is remembered, and a value stored without it has none', () => {
+    const last = lastTimerFrom(entry, 'w');
+    expect(last.minutes).toBe(5);
+    expect(lastTimerFor({ ...last, minutes: undefined }, 'w')?.minutes).toBeNull();
+});
+
 test('a value stored before the client was still reads back', () => {
     const old = { entry_id: 'e1', project_id: 'p2', task_id: null, notes: null, project: 'Billing API', task: null, date: '2026-09-18', workspace: 'w' };
     expect(lastTimerFor(old, 'w')).toMatchObject({ project: 'Billing API', client: null });

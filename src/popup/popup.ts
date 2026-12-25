@@ -656,7 +656,7 @@ function newDaySheet(): HTMLElement {
         el('div', { class: 'sheet new-day' }, [
             x,
             l ? el('p', { class: 'new-day-head', text: lastTimerHeading(l) }) : '',
-            l ? el('div', { class: 'new-day-work' }, [resumeText(l)]) : '',
+            l ? el('div', { class: 'new-day-work' }, [resumeText(l), l.minutes !== null ? el('span', { class: 'new-day-time', text: formatMinutes(l.minutes) }) : '']) : '',
             el('div', { class: 'new-day-actions' }, [resumeOld, startToday]),
         ]),
     ]);

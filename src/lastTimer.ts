@@ -15,6 +15,8 @@ export interface LastTimer {
     client: string | null;
     task: string | null;
     date: string;
+    /** What the entry held when last seen. Values stored before this was kept have none. */
+    minutes: number | null;
     /** The timer only means something on the workspace it came from. */
     workspace: string;
 }
@@ -29,6 +31,7 @@ export const lastTimerFrom = (entry: Entry, workspace: string, projects: Project
     client: projects.find((p) => p.id === entry.project_id)?.client ?? null,
     task: entry.task,
     date: entry.date,
+    minutes: entry.minutes,
     workspace,
 });
 
@@ -52,6 +55,7 @@ export const lastTimerFor = (stored: unknown, workspace: string): LastTimer | nu
         client: strOrNull(s.client),
         task: strOrNull(s.task),
         date: str(s.date),
+        minutes: typeof s.minutes === 'number' ? s.minutes : null,
         workspace: str(s.workspace),
     };
     if (!last.entry_id || !last.project_id || !last.date || !workspace || last.workspace !== workspace) return null;
