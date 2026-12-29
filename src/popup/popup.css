@@ -819,6 +819,20 @@ textarea:focus {
     background: var(--bg-raised);
     overflow: hidden;
 }
+/* The same card while its timer runs: nothing moves when it stops. */
+.last-timer.is-running {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+}
+.last-timer.is-running .last-timer-time {
+    color: var(--accent);
+}
+.last-timer.is-running .last-timer-actions {
+    border-top-color: rgba(22, 163, 74, 0.4);
+}
+.last-timer.is-running .last-timer-actions button:hover {
+    background: rgba(22, 163, 74, 0.3);
+}
 .last-timer-head {
     padding: 8px 12px 0;
     color: var(--muted);

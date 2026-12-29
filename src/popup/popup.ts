@@ -13,7 +13,7 @@ import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStar
 import type { PickedBy } from '../picker';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { awayEnds, readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
-import { lastTimerFor, lastTimerIsOnlyEntry, resumeWork, type LastTimer } from '../lastTimer';
+import { lastTimerFor, lastTimerFrom, lastTimerIsOnlyEntry, resumeWork, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
 import { pageIssue, withSelection } from '../page';
@@ -451,6 +451,30 @@ function fitIdleCard(): void {
         const over = card.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 14;
         if (over > 0) list.scrollTop += over;
     }
+}
+
+/**
+ * The running timer in the last timer's place, so that stopping it swaps the
+ * buttons rather than making a card appear. Like that card, it is left out
+ * when the day lists nothing else; a timer on another day has the banner below.
+ */
+const showRunningCard = (): boolean => {
+    const r = state.running;
+    return !!r && r.date === selectedDate && !lastTimerIsOnlyEntry({ entry_id: r.id, date: r.date }, sheet.entries.filter((e) => e.date === selectedDate), selectedDate);
+};
+
+function runningCard(): HTMLElement | '' {
+    const r = state.running;
+    if (!r || !showRunningCard()) return '';
+    const time = el('span', { class: 'last-timer-time', text: formatMinutes(elapsedMinutes(r, now())) });
+    tickers.push(() => (time.textContent = formatMinutes(elapsedMinutes(r, now()))));
+    const stop = el('button', { type: 'button', text: `■ ${t('popup_stop')}` });
+    stop.addEventListener('click', () => stopTimer(stop));
+    return el('section', { class: 'last-timer is-running' }, [
+        el('p', { class: 'last-timer-head', text: t('popup_timer_running') }),
+        el('div', { class: 'last-timer-work' }, [resumeText(lastTimerFrom(r, workspace(), state.projects)), time]),
+        el('div', { class: 'last-timer-actions' }, [stop]),
+    ]);
 }
 
 /** A timer running on a day other than the one shown, pinned above the list as a jump target. */
@@ -1166,7 +1190,7 @@ function renderMain(): void {
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), resumeBar(), idleElsewhere(runningElsewhere()), entriesList(), footer());
+        main.append(weekStrip(), resumeBar(), runningCard(), idleElsewhere(runningElsewhere()), entriesList(), footer());
         if (formOpen) main.append(entrySheet());
         if (presetsOpen && !sheet.weekLocked) {
             const backdrop = el('div', { class: 'popover-backdrop' });
