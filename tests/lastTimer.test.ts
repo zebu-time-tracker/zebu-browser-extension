@@ -1,4 +1,4 @@
-import { lastTimerFor, lastTimerFrom, lastTimerIsOnlyEntry, resumeWork } from '../src/lastTimer';
+import { cardFor, lastTimerFor, lastTimerFrom } from '../src/lastTimer';
 import type { Entry, ProjectOption } from '../src/types';
 
 const entry: Entry = { id: 'e1', date: '2026-09-18', minutes: 5, notes: 'Footer', project: 'Billing API', project_id: 'p2', task: 'Development', task_id: 't1', is_billable: true, locked: false, timer_started_at: null };
@@ -37,16 +37,15 @@ test('a value stored before the client was still reads back', () => {
     expect(lastTimerFor(old, 'w')).toMatchObject({ project: 'Billing API', client: null });
 });
 
-test('the project line reads project, task, skipping what is missing', () => {
-    expect(resumeWork({ project: 'Billing API', task: 'Development' })).toBe('Billing API, Development');
-    expect(resumeWork({ project: 'Billing API', task: null })).toBe('Billing API');
-});
-
-test('the ▶ bar is hidden when its entry is the only one on the day shown (board #450)', () => {
-    const last = { entry_id: 'e1', date: '2026-09-28' };
-    expect(lastTimerIsOnlyEntry(last, [{ id: 'e1' }], '2026-09-28')).toBe(true);
-    expect(lastTimerIsOnlyEntry(last, [{ id: 'e1' }, { id: 'e2' }], '2026-09-28')).toBe(false);
-    expect(lastTimerIsOnlyEntry(last, [{ id: 'e2' }], '2026-09-28')).toBe(false);
-    expect(lastTimerIsOnlyEntry(last, [{ id: 'e1' }], '2026-09-29')).toBe(false);
-    expect(lastTimerIsOnlyEntry(last, [], '2026-09-28')).toBe(false);
+test('the card takes its entry out of the list, so nothing is there twice (board #450)', () => {
+    const e1 = { id: 'e1', locked: false };
+    const e2 = { id: 'e2', locked: false };
+    expect(cardFor('e1', [e1, e2], false)).toEqual({ row: e1, card: true });
+    expect(cardFor('e1', [e1], false)).toEqual({ row: e1, card: true });
+    // on another day, or an empty one, the card stands by itself
+    expect(cardFor('e1', [e2], false)).toEqual({ row: null, card: true });
+    expect(cardFor('e1', [], false)).toEqual({ row: null, card: true });
+    // a locked entry keeps its row, and has no card
+    expect(cardFor('e1', [{ ...e1, locked: true }, e2], false)).toEqual({ row: null, card: false });
+    expect(cardFor('e1', [e1], true)).toEqual({ row: null, card: false });
 });

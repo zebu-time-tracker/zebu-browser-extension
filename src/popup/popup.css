@@ -68,6 +68,7 @@ body.window .app {
 }
 body.window .main {
     height: 100%;
+    max-height: none;
 }
 body.window .entries {
     max-height: none;
@@ -281,6 +282,8 @@ textarea:focus {
     flex-direction: column;
     position: relative;
     overflow: hidden;
+    /* what the browser gives a popup: past it the list scrolls, not the whole popup */
+    max-height: 600px;
 }
 /* room for the sheet to sit over a short day without clipping */
 .main.has-sheet {
@@ -423,7 +426,8 @@ textarea:focus {
 .entry.running {
     background: var(--accent-soft);
 }
-.entry.flash {
+.entry.flash,
+.last-timer.flash {
     animation: entry-flash 2s ease-out;
 }
 @keyframes entry-flash {
@@ -506,15 +510,6 @@ textarea:focus {
 /* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
 .entry-stats-dim + .budget-pill {
     margin-left: 8px;
-}
-/* the task after the project on the Resume bar: lighter and set apart */
-.entry-task {
-    margin-left: 6px;
-    font-weight: 400;
-    color: var(--muted);
-}
-.entry-task.lone {
-    margin-left: 0;
 }
 .budget-pill {
     display: inline-block;
@@ -738,7 +733,7 @@ textarea:focus {
     flex: none;
     text-align: left;
     padding: 8px 12px 9px;
-    margin: 10px 10px 0;
+    margin: 10px;
     border: 1px solid var(--accent);
     border-radius: 10px;
     background: var(--accent-soft);
@@ -813,7 +808,7 @@ textarea:focus {
 /* The last timer, as a card: what it was and its time, with the two ways to go on attached below. */
 .last-timer {
     flex: none;
-    margin: 10px 10px 0;
+    margin: 10px;
     border: 1px solid var(--border);
     border-radius: 10px;
     background: var(--bg-raised);
@@ -826,6 +821,14 @@ textarea:focus {
 }
 .last-timer.is-running .last-timer-time {
     color: var(--accent);
+}
+/* idle time waiting for an answer, as on a row */
+.last-timer.asking {
+    border-color: var(--warn);
+    background: var(--warn-soft);
+}
+.last-timer.asking .last-timer-time {
+    color: var(--warn-text);
 }
 .last-timer.is-running .last-timer-actions {
     border-top-color: rgba(22, 163, 74, 0.4);
@@ -844,11 +847,11 @@ textarea:focus {
     gap: 12px;
     padding: 4px 12px 10px;
 }
-.last-timer-work .resume-text {
-    font-size: 13px;
-    gap: 2px;
+/* the client above the project, whichever way the work was drawn */
+.last-timer-work .entry-client {
+    order: -1;
 }
-.last-timer-time {
+.last-timer-work .last-timer-time {
     flex: none;
     font-size: 15px;
     font-weight: 600;
