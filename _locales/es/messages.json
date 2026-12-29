@@ -260,10 +260,10 @@
         "message": "Reanudar"
     },
     "popup_last_active": {
-        "message": "Último temporizador"
+        "message": "Último temporizador activo"
     },
     "popup_start_new_timer": {
-        "message": "Iniciar temporizador nuevo"
+        "message": "Empezar otro"
     },
     "popup_presets": {
         "message": "Plantillas"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Presupuesto"
     },
-    "newday_body": {
-        "message": "¿Reanudar el temporizador de $WHEN$ o iniciar uno nuevo hoy?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nuevo temporizador"
     },
     "newday_resume_old": {
         "message": "Reanudar el anterior"

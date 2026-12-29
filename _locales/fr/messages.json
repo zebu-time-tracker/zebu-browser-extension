@@ -260,10 +260,10 @@
         "message": "Reprendre"
     },
     "popup_last_active": {
-        "message": "Dernier minuteur"
+        "message": "Dernier minuteur actif"
     },
     "popup_start_new_timer": {
-        "message": "Démarrer un nouveau minuteur"
+        "message": "Nouveau minuteur"
     },
     "popup_presets": {
         "message": "Modèles"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budget"
     },
-    "newday_body": {
-        "message": "Reprendre l’ancien minuteur ($WHEN$) ou en démarrer un nouveau aujourd’hui ?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nouveau minuteur"
     },
     "newday_resume_old": {
         "message": "Reprendre l’ancien"

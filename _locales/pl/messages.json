@@ -260,10 +260,10 @@
         "message": "Wznów"
     },
     "popup_last_active": {
-        "message": "Ostatni timer"
+        "message": "Ostatnio uruchomiony timer"
     },
     "popup_start_new_timer": {
-        "message": "Uruchom nowy stoper"
+        "message": "Zacznij nowy"
     },
     "popup_presets": {
         "message": "Szablony"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budżet"
     },
-    "newday_body": {
-        "message": "Wznowić stary stoper ($WHEN$) czy uruchomić dziś nowy?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nowy timer"
     },
     "newday_resume_old": {
         "message": "Wznów stary"

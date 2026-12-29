@@ -260,10 +260,10 @@
         "message": "Retomar"
     },
     "popup_last_active": {
-        "message": "Último temporizador"
+        "message": "Último temporizador ativo"
     },
     "popup_start_new_timer": {
-        "message": "Iniciar novo timer"
+        "message": "Iniciar novo"
     },
     "popup_presets": {
         "message": "Modelos"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Orçamento"
     },
-    "newday_body": {
-        "message": "Retomar o timer antigo ($WHEN$) ou iniciar um novo hoje?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Novo temporizador"
     },
     "newday_resume_old": {
         "message": "Retomar o antigo"

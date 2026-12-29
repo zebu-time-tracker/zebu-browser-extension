@@ -279,12 +279,20 @@ export async function resumeLast(): Promise<State> {
       project_id: last.project_id,
       entry_id: last.entry_id,
     });
-  else
-    await api.startTimer({
-      project_id: last.project_id,
-      task_id: last.task_id,
-      notes: last.notes,
-    });
+  else return startAgain();
+  return changed();
+}
+
+/** A fresh entry today for the last timer's project, task and notes, also when that timer is today's. */
+export async function startAgain(): Promise<State> {
+  const settings = await getSettings();
+  const last = lastTimerFor(await getLastTimer(), settings.workspace);
+  if (!last) return refresh();
+  await api.startTimer({
+    project_id: last.project_id,
+    task_id: last.task_id,
+    notes: last.notes,
+  });
   return changed();
 }
 
@@ -433,11 +441,12 @@ chrome.runtime.onMessage.addListener(
           await api.startTimer({
             project_id: message.projectId,
             entry_id: message.entryId,
+            keep_date: message.keepDate,
           });
           return changed();
         }
-        case "timer:resume-last":
-          return resumeLast();
+        case "timer:start-again":
+          return startAgain();
         case "idle:get":
           return idleForPopup();
         case "idle:answer":

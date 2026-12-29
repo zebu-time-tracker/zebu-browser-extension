@@ -260,10 +260,10 @@
         "message": "Riprendi"
     },
     "popup_last_active": {
-        "message": "Ultimo timer"
+        "message": "Ultimo timer attivo"
     },
     "popup_start_new_timer": {
-        "message": "Avvia nuovo timer"
+        "message": "Avvia nuovo"
     },
     "popup_presets": {
         "message": "Modelli"
@@ -500,13 +500,8 @@
     "entry_budget": {
         "message": "Budget"
     },
-    "newday_body": {
-        "message": "Riprendere il vecchio timer di $WHEN$ o avviarne uno nuovo oggi?",
-        "placeholders": {
-            "when": {
-                "content": "$1"
-            }
-        }
+    "popup_new_timer": {
+        "message": "Nuovo timer"
     },
     "newday_resume_old": {
         "message": "Riprendi il vecchio"
