@@ -522,7 +522,7 @@
         "message": "Nowy projekt w Zebu ↗"
     },
     "popup_timer_running": {
-        "message": "Stoper działa"
+        "message": "Aktywny timer"
     },
     "popup_notes_placeholder": {
         "message": "Notatki (opcjonalne)"

@@ -522,7 +522,7 @@
         "message": "Zebu で新しいプロジェクト ↗"
     },
     "popup_timer_running": {
-        "message": "タイマー実行中"
+        "message": "実行中のタイマー"
     },
     "popup_notes_placeholder": {
         "message": "メモ (任意)"

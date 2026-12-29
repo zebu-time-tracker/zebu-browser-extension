@@ -522,7 +522,7 @@
         "message": "在 Zebu 中新建项目 ↗"
     },
     "popup_timer_running": {
-        "message": "计时进行中"
+        "message": "当前计时器"
     },
     "popup_notes_placeholder": {
         "message": "备注 (可选)"

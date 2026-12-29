@@ -13,7 +13,7 @@ import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStar
 import type { PickedBy } from '../picker';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { awayEnds, readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
-import { lastTimerFor, lastTimerIsOnlyEntry, resumeWork, type LastTimer } from '../lastTimer';
+import { cardFor, lastTimerFor, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
 import { pageIssue, withSelection } from '../page';
@@ -306,21 +306,14 @@ function weekStrip(): HTMLElement {
     return strip;
 }
 
-/**
- * The resume bar's work, drawn as an entry row draws it (board #411): the
- * client small and muted on its own line, the project (and task) below. A
- * value stored before the client was looks it up in today's project list.
- */
-function resumeText(l: LastTimer): HTMLElement {
+/** The remembered timer's work, for a day its entry is not on: laid out as `entryText` does it. A value stored before the client was looks it up. */
+function rememberedText(l: LastTimer): HTMLElement {
     const client = l.client ?? state.projects.find((p) => p.id === l.project_id)?.client ?? null;
-    const work = resumeWork(l);
-    return el('span', { class: 'entry-text resume-text' }, [
+    const sub = [l.task, l.notes].filter(Boolean).join(' — ');
+    return el('div', { class: 'entry-text' }, [
+        fullTitle(el('span', { class: 'entry-project clamp-2', text: l.project ?? '' }), l.project ?? ''),
         client ? el('span', { class: 'entry-client', text: client }) : '',
-        // the task follows the project, lighter and set apart by space
-        fullTitle(
-            el('span', { class: 'entry-project clamp-2' }, [l.project ?? '', l.task ? el('span', { class: l.project ? 'entry-task' : 'entry-task lone', text: l.task }) : '']),
-            work,
-        ),
+        sub ? fullTitle(el('span', { class: 'entry-sub clamp-2', text: sub }), sub) : '',
     ]);
 }
 
@@ -328,9 +321,25 @@ function resumeText(l: LastTimer): HTMLElement {
 const lastTimerHeading = (l: LastTimer): string =>
     l.date === today() ? t('popup_last_active') : `${t('popup_last_active')} · ${relativeDay(l.date, today(), chrome.i18n.getUILanguage())}`;
 
-/** The last timer's card shows, unless the day on show lists only that timer's own entry (board #450). */
-const showResumeBar = (): boolean =>
-    !state.running && !!last && !lastTimerIsOnlyEntry(last, sheet.entries.filter((e) => e.date === selectedDate), selectedDate);
+const dayEntries = (): Entry[] => sheet.entries.filter((e) => e.date === selectedDate);
+
+/** The entry the card above the list stands for: the running timer, or the last one. It is left out of the list. */
+const cardEntry = (): Entry | null => cardFor(state.running ? state.running.id : last?.entry_id, dayEntries(), sheet.weekLocked).row;
+
+const showResumeBar = (): boolean => !state.running && !!last && cardFor(last.entry_id, dayEntries(), sheet.weekLocked).card;
+
+/** The card: a heading, the work and its time, and the buttons. With its entry in the day on show, it says and does all its row would. */
+function timerCard(heading: string, entry: Entry | null, work: () => (Node | string)[], buttons: HTMLElement[], running = false): HTMLElement {
+    const time = entry ? entryTime(entry) : null;
+    time?.classList.add('last-timer-time');
+    const card = el('section', { class: `last-timer${running ? ' is-running' : ''}`, ...(entry ? { 'data-entry': entry.id } : {}) }, [
+        el('p', { class: 'last-timer-head', text: heading }),
+        el('div', { class: 'last-timer-work' }, entry && time ? [entryText(entry), time] : work()),
+        el('div', { class: 'last-timer-actions' }, buttons),
+    ]);
+    if (entry) markFlash(card, entry);
+    return card;
+}
 
 function resumeBar(): HTMLElement | '' {
     if (!showResumeBar() || !last) return '';
@@ -341,15 +350,11 @@ function resumeBar(): HTMLElement | '' {
     resume.addEventListener('click', () => void act(() => call<State>({ type: 'timer:resume', entryId: l.entry_id, projectId: l.project_id, keepDate: true }).then((s) => showEntry(s.running)), undefined, resume));
     const start = el('button', { type: 'button', class: sameDay ? '' : 'last-timer-main', text: sameDay ? t('popup_start_new_timer') : `▶ ${t('newday_start_today')}` });
     start.addEventListener('click', () => void act(() => call<State>({ type: 'timer:start-again' }).then((s) => showEntry(s.running)), undefined, start));
-    return el('section', { class: 'last-timer' }, [
-        el('p', { class: 'last-timer-head', text: lastTimerHeading(l) }),
-        el('div', { class: 'last-timer-work' }, [resumeText(l), l.minutes !== null ? el('span', { class: 'last-timer-time', text: formatMinutes(l.minutes) }) : '']),
-        el('div', { class: 'last-timer-actions' }, [resume, start]),
-    ]);
+    return timerCard(lastTimerHeading(l), cardEntry(), () => [rememberedText(l), l.minutes !== null ? el('span', { class: 'last-timer-time', text: formatMinutes(l.minutes) }) : ''], [resume, start]);
 }
 
-/** Whether the running timer has its own row in the day that is shown. */
-const runningRowShown = (): boolean => !!state.running && sheet.entries.some((e) => e.id === state.running!.id && e.date === selectedDate);
+/** Whether the running timer has its own row in the day that is shown, rather than the card. */
+const runningRowShown = (): boolean => !!state.running && !cardEntry() && dayEntries().some((e) => e.id === state.running!.id);
 
 /** The question that stands for the running timer, whether or not its card was put away. */
 function openIdle(): IdlePrompt | null {
@@ -424,7 +429,7 @@ function idleAsk(project = ''): HTMLElement | '' {
     ]);
 }
 
-/** The question while the running timer's row is not in the day shown: under the banner, or by itself. */
+/** The question while the running timer has no row in the list: under its card or its banner, or by itself. */
 function idleElsewhere(banner: HTMLElement | ''): HTMLElement | '' {
     if (!openIdle() || runningRowShown()) return banner;
     if (!banner) return idleAsk(state.running?.project ?? '');
@@ -451,6 +456,15 @@ function fitIdleCard(): void {
         const over = card.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 14;
         if (over > 0) list.scrollTop += over;
     }
+}
+
+/** The running timer in the last timer's place, so that stopping it only swaps the buttons. On another day it has the banner below. */
+function runningCard(): HTMLElement | '' {
+    const entry = state.running ? cardEntry() : null;
+    if (!entry) return '';
+    const stop = el('button', { type: 'button', text: `■ ${t('popup_stop')}` });
+    stop.addEventListener('click', () => stopTimer(stop));
+    return timerCard(t('popup_timer_running'), entry, () => [], [stop], true);
 }
 
 /** A timer running on a day other than the one shown, pinned above the list as a jump target. */
@@ -501,9 +515,12 @@ function openProjectIcon(projectId: string): HTMLElement {
     return link;
 }
 
-function entryRow(entry: Entry): HTMLElement {
-    const editable = !entry.locked && !sheet.weekLocked;
-    const running = !!entry.timer_started_at;
+const isEditable = (entry: Entry): boolean => !entry.locked && !sheet.weekLocked;
+const ticksWithTimer = (entry: Entry): boolean => !!state.running && (!!entry.timer_started_at || state.running.project_id === entry.project_id);
+
+/** What an entry is about: project, client, task and notes, budget. A click edits it. */
+function entryText(entry: Entry): HTMLElement {
+    const editable = isEditable(entry);
     const project = projectOf(entry);
 
     const projectLine = el('span', { class: 'entry-project' });
@@ -543,25 +560,37 @@ function entryRow(entry: Entry): HTMLElement {
         stats,
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
+    if (ticksWithTimer(entry)) tickers.push(drawStats);
+    return text;
+}
 
+function entryTime(entry: Entry): HTMLElement {
+    const editable = isEditable(entry);
     // the time is a way into the same sheet, landing in the time field (board #520)
     const time = editable
         ? el('button', { type: 'button', class: 'entry-time editable', title: t('popup_edit_entry'), text: formatMinutes(elapsedMinutes(entry, now())) })
         : el('span', { class: 'entry-time', text: formatMinutes(elapsedMinutes(entry, now())) });
     if (editable) time.addEventListener('click', () => openForm(entry, 'duration'));
-    if (state.running && (running || state.running.project_id === entry.project_id)) {
-        tickers.push(() => {
-            time.textContent = formatMinutes(elapsedMinutes(entry, now()));
-            drawStats();
-        });
-    }
+    if (ticksWithTimer(entry)) tickers.push(() => (time.textContent = formatMinutes(elapsedMinutes(entry, now()))));
+    return time;
+}
 
-    const children: (Node | string)[] = [text, time];
+/** Lights up an entry the sheet just put on this day. */
+function markFlash(node: HTMLElement, entry: Entry): void {
+    if (flash?.id !== entry.id) return;
+    // a redraw mid-fade picks the fade up where it was rather than restarting it
+    node.classList.add('flash');
+    node.style.animationDelay = `-${Date.now() - flash.at}ms`;
+}
+
+function entryRow(entry: Entry): HTMLElement {
+    const running = !!entry.timer_started_at;
+    const children: (Node | string)[] = [entryText(entry), entryTime(entry)];
     if (running) {
         const stop = el('button', { type: 'button', class: 'entry-btn stop', title: t('popup_stop'), text: '■' });
         stop.addEventListener('click', () => stopTimer(stop));
         children.push(stop);
-    } else if (editable) {
+    } else if (isEditable(entry)) {
         const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title'), text: '▶' });
         play.addEventListener('click', () => resumeEntry(entry, play));
         children.push(play);
@@ -572,16 +601,13 @@ function entryRow(entry: Entry): HTMLElement {
     if (asking) children.push(idleAsk());
 
     const row = el('div', { class: `entry${running ? ' running' : ''}${asking ? ' asking' : ''}`, 'data-entry': entry.id }, children);
-    if (flash?.id === entry.id) {
-        // a redraw mid-fade picks the fade up where it was rather than restarting it
-        row.classList.add('flash');
-        row.style.animationDelay = `-${Date.now() - flash.at}ms`;
-    }
+    markFlash(row, entry);
     return row;
 }
 
 function entriesList(): HTMLElement {
-    const entries = sheet.entries.filter((e) => e.date === selectedDate);
+    const carded = cardEntry();
+    const entries = dayEntries().filter((e) => e.id !== carded?.id);
     const list = el('main', { class: 'entries' });
     if (errorMessage) list.append(el('p', { class: 'error', text: errorMessage }));
     if (sheet.weekLocked) list.append(el('p', { class: 'muted locked-note', text: t('popup_week_locked') }));
@@ -1166,7 +1192,7 @@ function renderMain(): void {
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), resumeBar(), idleElsewhere(runningElsewhere()), entriesList(), footer());
+        main.append(weekStrip(), resumeBar(), idleElsewhere(runningCard() || runningElsewhere()), entriesList(), footer());
         if (formOpen) main.append(entrySheet());
         if (presetsOpen && !sheet.weekLocked) {
             const backdrop = el('div', { class: 'popover-backdrop' });

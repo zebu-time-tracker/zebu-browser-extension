@@ -522,7 +522,7 @@
         "message": "New project in Zebu ↗"
     },
     "popup_timer_running": {
-        "message": "Timer running"
+        "message": "Active timer"
     },
     "popup_notes_placeholder": {
         "message": "Notes (optional)"

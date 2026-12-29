@@ -63,14 +63,12 @@ export const lastTimerFor = (stored: unknown, workspace: string): LastTimer | nu
 };
 
 /**
- * The bar's project line, "Project, Task" (board #411); the client sits
- * above it on its own line, as on an entry row.
+ * What the card above the list does about a timer that is also in the day on
+ * show. The card stands for the row, which leaves the list, so nothing is
+ * there twice (board #450). A locked one keeps its row, and has no card.
  */
-/**
- * Whether the day on show lists nothing but the last timer's own entry: the
- * ▶ bar would then repeat the one row under it (board #450, as the desktop).
- */
-export const lastTimerIsOnlyEntry = (last: Pick<LastTimer, 'entry_id' | 'date'>, dayEntries: Pick<Entry, 'id'>[], shownDate: string): boolean =>
-    last.date === shownDate && dayEntries.length === 1 && dayEntries[0].id === last.entry_id;
-
-export const resumeWork = (last: Pick<LastTimer, 'project' | 'task'>): string => [last.project, last.task].filter(Boolean).join(', ');
+export const cardFor = <E extends Pick<Entry, 'id' | 'locked'>>(entryId: string | undefined, dayEntries: E[], weekLocked: boolean): { row: E | null; card: boolean } => {
+    const row = dayEntries.find((e) => e.id === entryId) ?? null;
+    if (!row) return { row: null, card: true };
+    return row.locked || weekLocked ? { row: null, card: false } : { row, card: true };
+};
