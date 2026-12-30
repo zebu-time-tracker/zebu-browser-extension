@@ -972,8 +972,18 @@ chrome.commands.onCommand.addListener((command, tab) => {
         await getLastTimer(),
         (await getSettings()).workspace,
       );
-      if (last) await resumeLast();
-      else await openTimerWindow();
+      if (!last) return openTimerWindow();
+      try {
+        await resumeLast();
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 422) throw e;
+        // Refused (its project has ended, say): a key that does nothing reads
+        // as broken, so a new timer opens with the server's reason.
+        await setPendingIssue(null);
+        await openTimerWindow(
+          new URLSearchParams({ window: "1", refused: e.message }).toString(),
+        );
+      }
     } else if (command === "new-timer") {
       const known = tab?.id ? await issueFromTab(tab.id) : null;
       await setPendingIssue(

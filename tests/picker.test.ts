@@ -1,5 +1,5 @@
 // The project picker's client grouping, the same rules as the desktop's tests/picker.test.ts.
-import { groupByClient, homeIndex, listKey, step, tabOutcome } from '../src/picker';
+import { firstPick, groupByClient, homeIndex, listKey, step, tabOutcome } from '../src/picker';
 import type { ProjectOption } from '../src/types';
 
 const project = (id: string, client: string | null): ProjectOption => ({ id, name: id, code: null, client, tasks: [] });
@@ -54,4 +54,15 @@ test('a Return that confirms an input method is not a pick', () => {
     expect(listKey({ key: 'Enter', isComposing: true, keyCode: 13 })).toBeNull();
     expect(listKey({ key: 'Enter', isComposing: false, keyCode: 13 })).toBe('pick');
     expect(listKey({ key: 'Tab', isComposing: false, keyCode: 9, shiftKey: true })).toBe('back');
+});
+
+test('a greyed-out row is passed over and never highlighted (issue 556)', () => {
+    const not = (...blocked: number[]) => (i: number) => !blocked.includes(i);
+    expect(step(0, 1, 4, not(1, 2))).toBe(3);
+    expect(step(3, -1, 4, not(1, 2))).toBe(0);
+    expect(step(1, 1, 4, not(2, 3))).toBe(1);
+    expect(step(-1, 1, 2, not(0, 1))).toBe(-1);
+    expect(firstPick(3, not(0))).toBe(1);
+    expect(homeIndex(['a', 'b', 'c'], 'b', not(1))).toBe(0);
+    expect(homeIndex(['a', 'b'], 'b', not(0, 1))).toBe(-1);
 });

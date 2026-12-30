@@ -90,15 +90,28 @@ export const tabOutcome = ({ id, selected, query, walked }: TabPress): TabOutcom
     return typed || walked || id === selected ? 'pick' : 'leave';
 };
 
+/** The rows that can be chosen, by index; a greyed-out one is passed over, so the highlight never rests on it. */
+export type CanPick = (index: number) => boolean;
+const any: CanPick = () => true;
+
+/** The first row that can be chosen, or -1. */
+export const firstPick = (count: number, canPick: CanPick = any): number => {
+    for (let i = 0; i < count; i++) if (canPick(i)) return i;
+    return -1;
+};
+
 /** One row up or down, stopping at the ends; -1 when there are no rows. */
-export const step = (index: number, delta: 1 | -1, count: number): number => {
-    if (count <= 0) return -1;
-    if (index < 0) return 0;
-    return Math.min(Math.max(index + delta, 0), count - 1);
+export const step = (index: number, delta: 1 | -1, count: number, canPick: CanPick = any): number => {
+    if (index < 0) return firstPick(count, canPick);
+    for (let i = index + delta; i >= 0 && i < count; i += delta) if (canPick(i)) return i;
+    return Math.min(index, count - 1);
 };
 
 /** Where the highlight starts: on the current choice when it is listed, else the top. */
-export const homeIndex = (ids: string[], selected: string): number => (ids.length ? Math.max(ids.indexOf(selected), 0) : -1);
+export const homeIndex = (ids: string[], selected: string, canPick: CanPick = any): number => {
+    const at = ids.indexOf(selected);
+    return at >= 0 && canPick(at) ? at : firstPick(ids.length, canPick);
+};
 
 /**
  * Whether a mousemove is the pointer moving. Scrolling the list under a still

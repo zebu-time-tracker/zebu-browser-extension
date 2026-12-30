@@ -19,16 +19,20 @@ import { call, CallError, errorText, t } from '../messaging';
 import { pageIssue, withSelection } from '../page';
 import { defaultPresetName, filterPresets, hasPreset, presetRows, presetsFor, removePreset, renamePreset, savePreset, type Preset, type PresetRow } from '../presets';
 import { getConnecting, getLastTimer, getMappings, getPresets, getSettings, savePresets, saveSettings, setConnecting, type Connecting } from '../storage';
-import { composeNotes, entryMatchesIssue, suggest } from '../suggest';
+import { takesTimeOn } from '../projectDates';
+import { composeNotes, entryMatchesIssue, suggest, topSuggestions } from '../suggest';
 import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectStats, type Settings, type State, type WeekSheet } from '../types';
 import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
 import { el, fullTitle, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
+import { endedLabel } from './ended';
 import { projectPicker, taskPicker } from './picker';
 
 const app = document.getElementById('app')!;
 const isWindow = new URLSearchParams(location.search).has('window');
+/** Why the keyboard shortcut started nothing: said once, in the sheet it opened instead. */
+let refusal = new URLSearchParams(location.search).get('refused') ?? '';
 /** Idle time removed from a timer, opened here to be added as a new entry (board #333). */
 const idleEntry = isWindow ? readIdlePrefill(location.search) : null;
 /** Its time is off the timer: another try at saving only adds the entry. */
@@ -243,7 +247,10 @@ const openForm = (entry: Entry | null, focus?: 'duration') => {
 // server summed — added to the totals the timer belongs in, on each tick.
 const runningExtra = (): number => (state.running ? Math.max(0, elapsedMinutes(state.running, now()) - state.running.minutes) : 0);
 
-const projectOf = (entry: Entry) => state.projects.find((p) => p.id === entry.project_id) ?? null;
+const projectById = (id: string) => state.projects.find((p) => p.id === id) ?? null;
+const projectOf = (entry: Entry) => projectById(entry.project_id);
+/** "Ended Dec 23" when that keeps a timer from being started on the project today, else ''. */
+const cannotStart = (projectId: string): string => (takesTimeOn(projectById(projectId), today()) ? '' : endedLabel(projectById(projectId), today()));
 
 const statsFor = (entry: Entry): ProjectStats | null => {
     const stats = sheet.projectStats?.[entry.project_id];
@@ -310,10 +317,12 @@ function weekStrip(): HTMLElement {
 function rememberedText(l: LastTimer): HTMLElement {
     const client = l.client ?? state.projects.find((p) => p.id === l.project_id)?.client ?? null;
     const sub = [l.task, l.notes].filter(Boolean).join(' — ');
+    const ended = cannotStart(l.project_id);
     return el('div', { class: 'entry-text' }, [
         fullTitle(el('span', { class: 'entry-project clamp-2', text: l.project ?? '' }), l.project ?? ''),
         client ? el('span', { class: 'entry-client', text: client }) : '',
         sub ? fullTitle(el('span', { class: 'entry-sub clamp-2', text: sub }), sub) : '',
+        ended ? el('span', { class: 'entry-stats', text: ended }) : '',
     ]);
 }
 
@@ -350,6 +359,9 @@ function resumeBar(): HTMLElement | '' {
     resume.addEventListener('click', () => void act(() => call<State>({ type: 'timer:resume', entryId: l.entry_id, projectId: l.project_id, keepDate: true }).then((s) => showEntry(s.running)), undefined, resume));
     const start = el('button', { type: 'button', class: sameDay ? '' : 'last-timer-main', text: sameDay ? t('popup_start_new_timer') : `▶ ${t('newday_start_today')}` });
     start.addEventListener('click', () => void act(() => call<State>({ type: 'timer:start-again' }).then((s) => showEntry(s.running)), undefined, start));
+    // going on with the old entry is time on its own day; starting it again is time today
+    resume.disabled = !takesTimeOn(projectById(l.project_id), l.date);
+    start.disabled = !!cannotStart(l.project_id);
     return timerCard(lastTimerHeading(l), cardEntry(), () => [rememberedText(l), l.minutes !== null ? el('span', { class: 'last-timer-time', text: formatMinutes(l.minutes) }) : ''], [resume, start]);
 }
 
@@ -544,7 +556,9 @@ function entryText(entry: Entry): HTMLElement {
     const drawStats = () => {
         const s = statsFor(entry);
         stats.replaceChildren();
-        stats.hidden = !s;
+        const ended = isEditable(entry) && !entry.timer_started_at ? cannotStart(entry.project_id) : '';
+        stats.hidden = !s && !ended;
+        if (ended) stats.append(el('span', { class: 'entry-ended', text: ended }));
         if (!s) return;
         stats.append(el('span', { class: 'entry-stats-dim', text: `${t('entry_uninvoiced')}: ${formatHoursShort(s.uninvoiced_minutes, chrome.i18n.getUILanguage())}` }));
         if (s.budget_pct !== null) {
@@ -592,6 +606,7 @@ function entryRow(entry: Entry): HTMLElement {
         children.push(stop);
     } else if (isEditable(entry)) {
         const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title'), text: '▶' });
+        play.disabled = !!cannotStart(entry.project_id);
         play.addEventListener('click', () => resumeEntry(entry, play));
         children.push(play);
     }
@@ -656,12 +671,13 @@ function footer(): HTMLElement {
 function entrySheet(): HTMLElement {
     const from = editing ? null : issue;
     const ranked = suggest(from, state.projects, mappings, recent);
-    const suggested = ranked.filter((s) => s.reason !== 'recent' && s.score >= 0.45).slice(0, 4);
+    const suggested = topSuggestions(ranked, editing ? editing.date : selectedDate);
     let projectId = editing ? editing.project_id : (suggested[0]?.project.id ?? '');
     let taskId = editing ? (editing.task_id ?? '') : (suggested[0]?.taskId ?? '');
-    const projectFor = (id: string) => state.projects.find((p) => p.id === id) ?? null;
 
     const error = el('p', { class: 'error' });
+    error.textContent = refusal;
+    refusal = '';
     // no Tab stop, so Tab walks the fields in order: task, date, duration, notes
     const presetButton = el('button', { type: 'button', class: 'link preset-save', tabindex: '-1' });
     // ⌘↵ / Ctrl+↵ saves from any field (board #398); the keycap says so.
@@ -679,6 +695,8 @@ function entrySheet(): HTMLElement {
 
     const date = el('input', { type: 'date', class: 'sheet-date' });
     date.value = editing ? editing.date : selectedDate;
+    /** The day the time is for. */
+    const day = () => date.value || selectedDate;
     const todayButton = el('button', { type: 'button', class: 'sheet-today', tabindex: '-1', text: t('header_today') });
     todayButton.addEventListener('click', () => {
         date.value = today();
@@ -704,17 +722,22 @@ function entrySheet(): HTMLElement {
         // so a shorthand is confirmed before it is saved.
         const typed = duration.value.trim() ? parseDuration(duration.value) : null;
         submitLabel.textContent = editing ? t('popup_save') : typed !== null ? t('popup_log_duration', formatMinutes(typed)) : logging || idleEntry ? t('popup_log') : t('popup_start');
-        submit.disabled = !projectId;
+        // an entry that is already there can still be changed
+        const kept = !!editing && editing.project_id === projectId && editing.date === day();
+        submit.disabled = !projectId || !(kept || takesTimeOn(projectById(projectId), day()));
         notice.textContent = t('popup_switch_note', state.running?.project ?? '');
         notice.hidden = !(state.running && !editing && !logging);
         todayButton.hidden = date.value === today();
     };
     duration.addEventListener('input', syncSubmit);
-    date.addEventListener('change', syncSubmit);
+    date.addEventListener('change', () => {
+        picker.refresh();
+        syncSubmit();
+    });
 
     // The starting point this sheet describes, offered as a preset once it has
     // a project; already saved, the control says so instead of offering again.
-    const presetDraft = () => (projectId ? { name: defaultPresetName(projectFor(projectId), taskId), project_id: projectId, task_id: taskId, workspace: workspace() } : null);
+    const presetDraft = () => (projectId ? { name: defaultPresetName(projectById(projectId), taskId), project_id: projectId, task_id: taskId, workspace: workspace() } : null);
     const syncPreset = () => {
         const draft = presetDraft();
         presetButton.hidden = !!editing || !draft;
@@ -732,7 +755,7 @@ function entrySheet(): HTMLElement {
     });
 
     const renderTasks = () => {
-        const tasks = projectFor(projectId)?.tasks ?? [];
+        const tasks = projectById(projectId)?.tasks ?? [];
         if (!tasks.some((task) => task.id === taskId)) taskId = '';
         tasksField.setOptions(tasks, taskId);
         syncPreset();
@@ -761,13 +784,14 @@ function entrySheet(): HTMLElement {
         projects: ranked.map((s) => s.project),
         suggested,
         value: projectId,
+        day,
         onChange: (id) => {
             // the same project again keeps its task
             if (id !== projectId) taskId = suggested.find((s) => s.project.id === id)?.taskId ?? '';
             projectId = id;
             renderTasks();
         },
-        onPicked: (by) => (projectFor(projectId)?.tasks.length ? tasksField.open() : afterTask(by)),
+        onPicked: (by) => (projectById(projectId)?.tasks.length ? tasksField.open() : afterTask(by)),
         onCreate: () => openInTab(`${workspace()}/projects/create`),
     });
 
@@ -899,6 +923,8 @@ function entrySheet(): HTMLElement {
         // Land in the project search, so a new timer is "＋, type, Enter"; a
         // suggested project is already the answer, so leave it and land on the notes.
         if (wantDuration) duration.select();
+        // not over the reason a shortcut started nothing: the open list would cover it
+        else if (error.textContent) return;
         else if (!projectId) picker.open();
         else if (!editing && date.value !== today()) duration.focus();
         else if (!editing) notes.focus();
@@ -907,7 +933,7 @@ function entrySheet(): HTMLElement {
 }
 
 function presetRow(row: PresetRow, redraw: () => void, error: HTMLElement): HTMLElement {
-    const wrap = el('div', { class: `preset-row${row.missing ? ' missing' : ''}` });
+    const wrap = el('div', { class: `preset-row${row.missing ? ' missing' : ''}${row.blocked ? ' blocked' : ''}` });
     if (renaming === row.preset.id) {
         const input = el('input', { type: 'text', class: 'preset-rename', 'aria-label': t('popup_preset_rename'), spellcheck: 'false' });
         input.value = row.preset.name;
@@ -940,11 +966,13 @@ function presetRow(row: PresetRow, redraw: () => void, error: HTMLElement): HTML
         queueMicrotask(() => input.select());
         return wrap;
     }
+    const ended = endedLabel(row.project, today());
     const start = el('button', { type: 'button', class: 'preset-start', title: row.missing ? t('popup_preset_missing') : t('popup_preset_start', row.preset.name) }, [
         el('span', { class: 'preset-name', text: row.preset.name }),
         el('span', { class: 'preset-sub', text: row.missing ? t('popup_preset_missing') : row.subtitle }),
+        ended ? el('span', { class: 'preset-sub', text: ended }) : '',
     ]);
-    start.disabled = row.missing;
+    start.disabled = row.missing || row.blocked;
     start.addEventListener('click', () => {
         void act(() => call<Entry>({ type: 'timer:start', issue: null, projectId: row.preset.project_id, taskId: row.preset.task_id || null, notes: '' }).then(showEntry), error, start);
     });
@@ -984,7 +1012,7 @@ function presetsPopout(): HTMLElement {
     const rows = el('div', { class: 'preset-rows' });
     const draw = () => {
         rows.replaceChildren();
-        const all = presetRows(presetsFor(presets, workspace()), state.projects);
+        const all = presetRows(presetsFor(presets, workspace()), state.projects, today());
         const visible = filterPresets(all, presetQuery);
         for (const row of visible) rows.append(presetRow(row, draw, error));
         if (!all.length) rows.append(el('p', { class: 'preset-empty', text: t('popup_presets_none') }));

@@ -9,10 +9,12 @@
 // at), shown while nothing is typed.
 import { fuzzyFilter } from '../fuzzy';
 import { t } from '../messaging';
-import { groupByClient, homeIndex, listKey, pointerMoved, step, tabOutcome, type PickedBy } from '../picker';
+import { firstPick, groupByClient, homeIndex, listKey, pointerMoved, step, tabOutcome, type PickedBy } from '../picker';
+import { takesTimeOn } from '../projectDates';
 import type { Suggestion } from '../suggest';
 import type { ProjectOption } from '../types';
 import { el } from './dom';
+import { endedLabel } from './ended';
 
 interface Section<T> {
     /** The small heading above the rows; none for a plain list. */
@@ -29,6 +31,10 @@ interface SelectOptions<T> {
     /** The whole row in words, for its tooltip. */
     label: (item: T) => string;
     content: (item: T) => HTMLElement;
+    /** A small word at the end of the row and of the closed field, '' for none. */
+    note?: (item: T) => string;
+    /** A row that is shown but cannot be chosen; its note says why. */
+    blocked?: (item: T) => boolean;
     /** The closed field with nothing chosen. */
     placeholder: () => string;
     searchPlaceholder: string;
@@ -48,6 +54,8 @@ export interface Picker {
     el: HTMLElement;
     /** Open straight into the search, so the first keystroke is a name. */
     open: () => void;
+    /** Redraw the closed field: the day changed, and what is said about the choice with it. */
+    refresh: () => void;
 }
 
 function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
@@ -61,8 +69,16 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
     let pointer: { x: number; y: number } | null = null;
     /** The rows as shown, top to bottom, by id ('' is the none row): what `active` indexes into. */
     let ids: string[] = [];
+    /** The ids that cannot be chosen, as of the last drawing. */
+    let blocked = new Set<string>();
+    const canPick = (index: number) => !blocked.has(ids[index]);
+    const noteOf = (item: T): HTMLElement[] => {
+        const note = opts.note?.(item);
+        return note ? [el('span', { class: 'picker-ended', text: note })] : [];
+    };
 
     const choose = (id: string, by: PickedBy = 'return') => {
+        if (blocked.has(id)) return;
         value = id;
         open = false;
         render();
@@ -88,7 +104,7 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
         const s = options.find((o) => o.id === value);
         const button = el('button', { type: 'button', class: `picker-button${s ? '' : ' placeholder'}` });
         if (s) {
-            button.append(opts.content(s));
+            button.append(opts.content(s), ...noteOf(s));
             // the field cuts a long name short; its whole label is the tooltip (issue 531)
             button.title = opts.label(s);
         } else {
@@ -117,12 +133,13 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
             const index = ids.push(id) - 1;
             const button = el(
                 'button',
-                { type: 'button', tabindex: '-1', class: `picker-row${className}${id === value ? ' current' : ''}`, role: 'option', 'aria-selected': String(id === value), ...(title ? { title } : {}) },
+                { type: 'button', tabindex: '-1', class: `picker-row${className}${id === value ? ' current' : ''}${blocked.has(id) ? ' blocked' : ''}`, role: 'option', ...(blocked.has(id) ? { 'aria-disabled': 'true' } : {}), 'aria-selected': String(id === value), ...(title ? { title } : {}) },
                 children,
             );
             button.addEventListener('mousedown', () => choose(id));
             // only a pointer that moves highlights: scrolling the list under a resting one must not
             button.addEventListener('mousemove', (e) => {
+                if (!canPick(index)) return;
                 const at = { x: e.screenX, y: e.screenY };
                 if (!pointerMoved(pointer, at)) return;
                 pointer = at;
@@ -134,6 +151,7 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
 
         const draw = () => {
             ids = [];
+            blocked = new Set(opts.blocked ? options.filter(opts.blocked).map((o) => o.id) : []);
             list.replaceChildren();
             if (opts.noneLabel && !query.trim()) list.append(row('', ' picker-none', [opts.noneLabel]));
             const sections = opts.sections(options, query).filter((s) => s.items.length);
@@ -142,7 +160,7 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
                 if (heading) wrap.append(el('p', { class: 'picker-group-name', text: heading }));
                 for (const item of items) {
                     const pill = badge?.(item);
-                    wrap.append(row(item.id, '', [opts.content(item), ...(pill ? [el('span', { class: 'pill', text: pill })] : [])], opts.label(item)));
+                    wrap.append(row(item.id, '', [opts.content(item), ...noteOf(item), ...(pill ? [el('span', { class: 'pill', text: pill })] : [])], opts.label(item)));
                 }
                 list.append(wrap);
             }
@@ -153,7 +171,7 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
                 list.append(create);
             }
             // the best match for what is typed, else the current choice
-            active = query.trim() ? Math.min(0, ids.length - 1) : homeIndex(ids, value);
+            active = query.trim() ? firstPick(ids.length, canPick) : homeIndex(ids, value, canPick);
             highlight();
         };
 
@@ -182,7 +200,7 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
             }
             e.preventDefault();
             if (action === 'next' || action === 'prev') {
-                active = step(active, action === 'next' ? 1 : -1, ids.length);
+                active = step(active, action === 'next' ? 1 : -1, ids.length, canPick);
                 walked = true;
                 highlight();
             } else if (action === 'pick') {
@@ -220,6 +238,9 @@ function searchSelect<T extends { id: string }>(opts: SelectOptions<T>) {
     return {
         el: root,
         open: show,
+        refresh: () => {
+            if (!open) render();
+        },
         setOptions: (next: T[], chosen: string) => {
             options = next;
             value = chosen;
@@ -236,6 +257,8 @@ export interface ProjectPickerOptions {
     suggested: Suggestion[];
     /** The chosen project's id, or '' for none yet. */
     value: string;
+    /** The day the time is for: a project that takes no time on it is greyed out. */
+    day: () => string;
     onChange: (projectId: string) => void;
     onPicked: (by: PickedBy) => void;
     /** The footer link: the timer stays a timer, new projects are made in the web app. */
@@ -248,7 +271,7 @@ export function projectPicker(opts: ProjectPickerOptions): Picker {
         options: opts.projects,
         value: opts.value,
         sections: (projects, query) => {
-            const suggested = query.trim() ? [] : opts.suggested.map((s) => s.project);
+            const suggested = query.trim() ? [] : opts.suggested.map((s) => s.project).filter((p) => takesTimeOn(p, opts.day()));
             const rest = fuzzyFilter(projects, query, (p) => `${p.code ?? ''} ${p.name} ${p.client ?? ''}`).filter((p) => !suggested.includes(p));
             return [{ heading: t('popup_suggested'), items: suggested, badge }, ...groupByClient(rest).map((g) => ({ heading: g.client || t('popup_no_client'), items: g.projects }))];
         },
@@ -259,6 +282,8 @@ export function projectPicker(opts: ProjectPickerOptions): Picker {
             heading.append(el('span', { class: 'picker-title', text: p.name }));
             return el('span', { class: 'picker-project' }, [heading, p.client ? el('span', { class: 'picker-client', text: p.client }) : '']);
         },
+        note: (p) => endedLabel(p, opts.day()),
+        blocked: (p) => !takesTimeOn(p, opts.day()),
         placeholder: () => t('popup_select_project'),
         searchPlaceholder: t('popup_project_search'),
         empty: t('popup_no_projects'),

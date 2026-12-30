@@ -518,6 +518,9 @@
     "popup_no_client": {
         "message": "클라이언트 없음"
     },
+    "popup_ended": {
+        "message": "$1 종료"
+    },
     "popup_new_project_link": {
         "message": "Zebu에서 새 프로젝트 ↗"
     },

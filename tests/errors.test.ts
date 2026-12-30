@@ -21,6 +21,10 @@ describe('what a failed call says', () => {
         expect(errorText(new CallError(SEATS, 402))).toBe(SEATS);
     });
 
+    test('a refusal is shown in the words the server gave', () => {
+        expect(errorText(new CallError('This project ended on 23 Dec 2026.', 422))).toBe('This project ended on 23 Dec 2026.');
+    });
+
     test('an unreachable server is ours to phrase', () => {
         expect(errorText(new CallError('unreachable', 0))).toBe('popup_error_unreachable');
     });

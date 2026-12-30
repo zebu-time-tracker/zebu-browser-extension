@@ -2,6 +2,7 @@
 // or board wins outright; otherwise the repo/board/project name is fuzzily
 // matched against Zebu project and client names; recently used projects
 // break ties. Pure functions — no chrome.* here — so they are unit-tested.
+import { takesTimeOn } from './projectDates';
 import type { Issue, Mappings, ProjectOption } from './types';
 
 export interface Suggestion {
@@ -104,6 +105,10 @@ export function suggest(issue: Issue | null, projects: ProjectOption[], mappings
 
     return ranked.sort((a, b) => b.score - a.score || a.project.name.localeCompare(b.project.name));
 }
+
+/** The few worth offering first: a real match, on a project that takes time on `date`. */
+export const topSuggestions = (ranked: Suggestion[], date: string): Suggestion[] =>
+    ranked.filter((s) => s.reason !== 'recent' && s.score >= 0.45 && takesTimeOn(s.project, date)).slice(0, 4);
 
 /** Remember a choice so next time the same repo/board is instant. */
 export function remember(mappings: Mappings, issue: Issue, projectId: string, taskId: string | null): Mappings {
