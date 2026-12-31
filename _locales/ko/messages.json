@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "취소"
     },
-    "popup_resume": {
-        "message": "다시 시작"
-    },
     "popup_last_active": {
         "message": "마지막으로 실행한 타이머"
-    },
-    "popup_start_new_timer": {
-        "message": "새로 시작"
     },
     "popup_presets": {
         "message": "프리셋"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "화면 모드"
     },
+    "settings_show_codes": {
+        "message": "프로젝트 코드 표시"
+    },
     "settings_dark": {
         "message": "다크"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "다시 시작"
+    },
+    "calendar_title": {
+        "message": "캘린더"
+    },
+    "calendar_previous_month": {
+        "message": "이전 달"
+    },
+    "calendar_next_month": {
+        "message": "다음 달"
+    },
+    "calendar_no_time": {
+        "message": "기록된 시간 없음"
     }
 }

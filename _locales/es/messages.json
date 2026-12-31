@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "Cancelar"
     },
-    "popup_resume": {
-        "message": "Reanudar"
-    },
     "popup_last_active": {
         "message": "Último temporizador activo"
-    },
-    "popup_start_new_timer": {
-        "message": "Empezar otro"
     },
     "popup_presets": {
         "message": "Plantillas"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "Apariencia"
     },
+    "settings_show_codes": {
+        "message": "Mostrar códigos de proyecto"
+    },
     "settings_dark": {
         "message": "Oscuro"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "Empezar de nuevo"
+    },
+    "calendar_title": {
+        "message": "Calendario"
+    },
+    "calendar_previous_month": {
+        "message": "Mes anterior"
+    },
+    "calendar_next_month": {
+        "message": "Mes siguiente"
+    },
+    "calendar_no_time": {
+        "message": "Sin tiempo registrado"
     }
 }

@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "取消"
     },
-    "popup_resume": {
-        "message": "继续"
-    },
     "popup_last_active": {
         "message": "上次运行的计时器"
-    },
-    "popup_start_new_timer": {
-        "message": "新建计时"
     },
     "popup_presets": {
         "message": "预设"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "外观"
     },
+    "settings_show_codes": {
+        "message": "显示项目代码"
+    },
     "settings_dark": {
         "message": "深色"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "重新开始"
+    },
+    "calendar_title": {
+        "message": "日历"
+    },
+    "calendar_previous_month": {
+        "message": "上个月"
+    },
+    "calendar_next_month": {
+        "message": "下个月"
+    },
+    "calendar_no_time": {
+        "message": "没有记录时间"
     }
 }

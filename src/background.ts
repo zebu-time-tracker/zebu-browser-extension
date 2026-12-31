@@ -464,6 +464,8 @@ chrome.runtime.onMessage.addListener(
           return answerPrompt(message.id, "discard_new_entry", { seconds: message.seconds, thresholdSeconds: message.thresholdSeconds });
         case "summary:get":
           return api.summary();
+        case "report:get":
+          return { ...(await api.report(message.from, message.to)).days };
         case "entry:add": {
           const settings = await getSettings();
           const notes =

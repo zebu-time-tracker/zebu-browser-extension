@@ -86,6 +86,8 @@ export interface Settings {
     broadcast: BroadcastConfig | null;
     /** The popup's theme: follow the system, or force one, as the desktop's Appearance setting. */
     appearance: 'system' | 'dark' | 'light';
+    /** The project's code before its name, on rows and in the calendar. */
+    showCodes: boolean;
 }
 
 /** The `broadcast` block of GET /api/me: where to open the socket and which private channel is this person's. */
@@ -182,6 +184,8 @@ export type Message =
     | { type: 'timer:start-again' }
     // the summary view (board #269)
     | { type: 'summary:get' }
+    // the calendar's month: minutes a day
+    | { type: 'report:get'; from: string; to: string }
     // idle time nobody has answered for, shown in the popup as well as in the notification
     | { type: 'idle:get' }
     // `seconds` and `thresholdSeconds` are what the popup showed: the answer is to that total, whatever the worker holds by then
@@ -201,4 +205,5 @@ export const DEFAULT_SETTINGS: Settings = {
     idleMinutes: 10,
     broadcast: null,
     appearance: 'system',
+    showCodes: true,
 };

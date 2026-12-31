@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "Anuluj"
     },
-    "popup_resume": {
-        "message": "Wznów"
-    },
     "popup_last_active": {
         "message": "Ostatnio uruchomiony timer"
-    },
-    "popup_start_new_timer": {
-        "message": "Zacznij nowy"
     },
     "popup_presets": {
         "message": "Szablony"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "Wygląd"
     },
+    "settings_show_codes": {
+        "message": "Pokazuj kody projektów"
+    },
     "settings_dark": {
         "message": "Ciemny"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "Zacznij od nowa"
+    },
+    "calendar_title": {
+        "message": "Kalendarz"
+    },
+    "calendar_previous_month": {
+        "message": "Poprzedni miesiąc"
+    },
+    "calendar_next_month": {
+        "message": "Następny miesiąc"
+    },
+    "calendar_no_time": {
+        "message": "Brak zarejestrowanego czasu"
     }
 }

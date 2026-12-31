@@ -1,5 +1,5 @@
-// The meta line under an entry row (board #420): "View project · Uninvoiced:
-// 32h · Budget: 62%", worded as the desktop app words it. Pure, unit-tested.
+// The meta line under an entry row (board #420): hours not invoiced yet
+// and the budget used, as the desktop app shows them. Pure, unit-tested.
 
 /**
  * Uninvoiced time as a plain hour count: one decimal under 10h ("9.5h"),
