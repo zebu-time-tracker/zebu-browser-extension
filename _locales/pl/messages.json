@@ -539,6 +539,9 @@
     "settings_show_uninvoiced": {
         "message": "Pokazuj niezafakturowane godziny"
     },
+    "settings_show_amounts": {
+        "message": "Pokazuj niezafakturowane kwoty"
+    },
     "settings_show_budgets": {
         "message": "Pokazuj budżety"
     },

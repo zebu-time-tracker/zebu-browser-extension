@@ -539,6 +539,9 @@
     "settings_show_uninvoiced": {
         "message": "未請求時間を表示"
     },
+    "settings_show_amounts": {
+        "message": "未請求金額を表示"
+    },
     "settings_show_budgets": {
         "message": "予算を表示"
     },

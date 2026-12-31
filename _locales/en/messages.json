@@ -539,6 +539,9 @@
     "settings_show_uninvoiced": {
         "message": "Show uninvoiced hours"
     },
+    "settings_show_amounts": {
+        "message": "Show uninvoiced amounts"
+    },
     "settings_show_budgets": {
         "message": "Show budgets"
     },

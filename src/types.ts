@@ -29,8 +29,14 @@ export interface ProjectOption extends ProjectDates {
 /** Per-project totals from GET /api/timesheet; `budget_pct` only for projects with a budget. */
 export interface ProjectStats {
     total_minutes: number;
-    uninvoiced_minutes: number;
-    budget_pct: number | null;
+    /** Absent, like the amount, for someone who may not see it. */
+    uninvoiced_minutes?: number;
+    /** What is left to invoice, in minor units of `currency`; null without a rate, absent from an older server. */
+    uninvoiced_amount?: number | null;
+    currency?: string;
+    /** What an hour of the running timer adds to the amount; null when nothing. */
+    running_rate_amount?: number | null;
+    budget_pct?: number | null;
     /** Set when the minutes include running timers (no ?banked=1): nothing is added on top. */
     live_included?: boolean;
 }
@@ -90,6 +96,8 @@ export interface Settings {
     showCodes: boolean;
     /** The hours not invoiced yet, under a row's project. */
     showUninvoiced: boolean;
+    /** What those hours are worth, beside them. Off until turned on. */
+    showAmounts: boolean;
     /** How much of the project's budget is used, under a row's project. */
     showBudgets: boolean;
 }
@@ -211,5 +219,6 @@ export const DEFAULT_SETTINGS: Settings = {
     appearance: 'system',
     showCodes: true,
     showUninvoiced: true,
+    showAmounts: false,
     showBudgets: true,
 };

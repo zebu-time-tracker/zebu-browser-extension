@@ -12,7 +12,7 @@ import { followToday, headerDate, inWeek, relativeDay, shiftDate, toDateString }
 import { elapsedMinutes, formatMinutes, formatSpan, parseDuration } from '../duration';
 import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStartKey, saveShortcutKeys } from '../entryForm';
 import type { PickedBy } from '../picker';
-import { budgetLevel, formatHoursShort } from '../entryStats';
+import { budgetLevel, uninvoicedText, withRunning } from '../entryStats';
 import { awayEnds, readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
 import { lastTimerFor, offersLastTimer, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
@@ -266,7 +266,7 @@ const statsFor = (entry: Entry): ProjectStats | null => {
     const extra = runningExtra();
     // Stats marked live_included hold the running time already.
     if (!r || r.project_id !== entry.project_id || !extra || stats.live_included) return stats;
-    return { ...stats, total_minutes: stats.total_minutes + extra, uninvoiced_minutes: stats.uninvoiced_minutes + (r.is_billable ? extra : 0) };
+    return withRunning(stats, extra, r.is_billable);
 };
 
 
@@ -565,7 +565,7 @@ function aboutLine(client: string | null | undefined, ended: string): HTMLElemen
 }
 
 /**
- * Hours not invoiced yet and the budget used: a symbol and a number each, the
+ * What is not invoiced yet, in hours and money, and the budget used: a symbol and a number each, the
  * words in the tooltip. A line of its own, so a long client moves nothing.
  */
 function statsLine(entry: Entry): HTMLElement | '' {
@@ -573,13 +573,13 @@ function statsLine(entry: Entry): HTMLElement | '' {
     if (!stats) return '';
     const parts: HTMLElement[] = [];
     // the server leaves out what a person may not see
-    if (settings.showUninvoiced && stats.uninvoiced_minutes != null) {
+    const open = () => uninvoicedText(statsFor(entry) ?? stats, settings, chrome.i18n.getUILanguage());
+    if (open()) {
         const number = el('span');
         const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('stack', 10), number]), '');
         const draw = () => {
-            const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
-            number.textContent = hours;
-            setTip(uninvoiced, `${t('entry_uninvoiced')}: ${hours}`);
+            number.textContent = open();
+            setTip(uninvoiced, `${t('entry_uninvoiced')}: ${open()}`);
         };
         draw();
         if (ticksWithTimer(entry)) tickers.push(draw);
@@ -1121,7 +1121,7 @@ function settingsPopout(): HTMLElement {
         idleMinutes.addEventListener('change', () => void saveIdle());
 
         // What a timer row shows besides the work itself.
-        const rowToggle = (key: 'showCodes' | 'showUninvoiced' | 'showBudgets', cls: string, label: string): HTMLElement => {
+        const rowToggle = (key: 'showCodes' | 'showUninvoiced' | 'showAmounts' | 'showBudgets', cls: string, label: string): HTMLElement => {
             const box = el('input', { type: 'checkbox', class: cls });
             box.checked = settings[key];
             box.addEventListener('change', async () => {
@@ -1137,6 +1137,7 @@ function settingsPopout(): HTMLElement {
                 el('label', { class: 'pref-row' }, [el('span', { text: t('settings_appearance') }), appearance]),
                 rowToggle('showCodes', 'pref-codes', t('settings_show_codes')),
                 rowToggle('showUninvoiced', 'pref-uninvoiced', t('settings_show_uninvoiced')),
+                rowToggle('showAmounts', 'pref-amounts', t('settings_show_amounts')),
                 rowToggle('showBudgets', 'pref-budgets', t('settings_show_budgets')),
                 el('hr', { class: 'sep' }),
                 el('label', { class: 'pref-row' }, [

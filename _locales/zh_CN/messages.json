@@ -539,6 +539,9 @@
     "settings_show_uninvoiced": {
         "message": "显示未开票工时"
     },
+    "settings_show_amounts": {
+        "message": "显示未开票金额"
+    },
     "settings_show_budgets": {
         "message": "显示预算"
     },
