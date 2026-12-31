@@ -106,8 +106,8 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
             const code = deps.codeOf(entry.project_id);
             detail.append(
                 el('div', { class: 'cal-item' }, [
-                    el('span', { class: 'cal-item-name' }, [code ? el('span', { class: 'cal-code', text: `[${code}] ` }) : '', entry.project ?? '']),
-                    el('span', { class: 'cal-item-sub', text: [entry.task, entry.notes].filter(Boolean).join(' — ') }),
+                    el('span', { class: 'cal-item-name' }, [code ? el('span', { class: 'cal-code', text: `${code} ` }) : '', entry.project ?? '']),
+                    el('span', { class: 'cal-item-sub', text: [entry.task, entry.notes].filter(Boolean).join(' - ') }),
                     el('span', { class: 'cal-item-time', text: formatMinutes(elapsed(entry)) }),
                 ]),
             );

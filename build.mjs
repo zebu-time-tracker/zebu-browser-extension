@@ -61,6 +61,7 @@ async function build(target) {
         writeFileSync(`${out}/manifest.json`, JSON.stringify(manifestFor(target, base, overlay, version), null, 4) + '\n');
         cpSync('src/popup/popup.html', `${out}/popup.html`);
         cpSync('src/popup/popup.css', `${out}/popup.css`);
+        cpSync('src/fonts', `${out}/fonts`, { recursive: true });
         cpSync('src/options/options.html', `${out}/options.html`);
         cpSync('src/options/options.css', `${out}/options.css`);
         cpSync('src/content/content.css', `${out}/content.css`);

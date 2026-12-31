@@ -48,7 +48,7 @@ test('a day pointed at before the totals arrive loads its items once they do', a
     days({ '2026-12-09': 90, '2026-12-10': 30 });
     await vi.advanceTimersByTimeAsync(100);
     expect(messages[1]).toEqual({ type: 'sheet:get', date: '2026-12-09' });
-    expect(text(el, '.cal-item-name')).toBe('[MENU] Waffle menu redesign');
+    expect(text(el, '.cal-item-name')).toBe('MENU Waffle menu redesign');
 
     // the same week again costs nothing
     point(el, '2026-12-10');

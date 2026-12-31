@@ -26,7 +26,7 @@ import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectSt
 import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
 import { calendarPanel, type Calendar } from './calendar';
-import { el, fullTitle, icon, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
+import { budgetPie, el, fullTitle, icon, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
 import { endedLabel } from './ended';
 import { projectPicker, taskPicker } from './picker';
@@ -507,7 +507,7 @@ function runningElsewhere(): HTMLElement | '' {
         el('span', { class: 're-entry' }, [
             el('span', { class: 're-text' }, [
                 fullTitle(el('span', { class: 're-project clamp-2', text: r.project ?? '' }), r.project ?? ''),
-                fullTitle(el('span', { class: 're-sub clamp-2', text: [r.task, r.notes].filter(Boolean).join(' — ') || ' ' }), [r.task, r.notes].filter(Boolean).join(' — ')),
+                fullTitle(el('span', { class: 're-sub clamp-2', text: [r.task, r.notes].filter(Boolean).join(' - ') || ' ' }), [r.task, r.notes].filter(Boolean).join(' - ')),
             ]),
             time,
         ]),
@@ -545,13 +545,13 @@ const ticksWithTimer = (entry: Entry): boolean => !!state.running && (!!entry.ti
 /** `[CODE] Project`: two lines at most, then "…"; hovering a cut one shows it whole (issue 531). */
 function projectName(projectId: string, project: string | null, ...after: (Node | string)[]): HTMLElement {
     const code = codeOf(projectId);
-    const name = el('span', { class: 'entry-name clamp-2' }, [code ? el('span', { class: 'entry-code', text: `[${code}] ` }) : '', project ?? '']);
+    const name = el('span', { class: 'entry-name clamp-2' }, [code ? el('span', { class: 'entry-code', text: code }) : '', project ?? '']);
     return el('span', { class: 'entry-project' }, [fullTitle(name, `${code ? `[${code}] ` : ''}${project ?? ''}`), ...after]);
 }
 
 /** `task — notes`. */
 function workLine(work: Pick<Entry, 'task' | 'notes'>): HTMLElement | '' {
-    const text = [work.task, work.notes].filter(Boolean).join(' — ');
+    const text = [work.task, work.notes].filter(Boolean).join(' - ');
     return text ? fullTitle(el('span', { class: 'entry-sub clamp-2', text }), text) : '';
 }
 
@@ -573,7 +573,7 @@ function statsLine(entry: Entry): HTMLElement | '' {
     if (!stats) return '';
     const line = (...parts: HTMLElement[]) => el('span', { class: 'entry-about entry-stats' }, parts);
     const number = el('span');
-    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('open', 12), number]), '');
+    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 13), number]), '');
     const draw = () => {
         const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
         number.textContent = hours;
@@ -582,9 +582,7 @@ function statsLine(entry: Entry): HTMLElement | '' {
     draw();
     if (ticksWithTimer(entry)) tickers.push(draw);
     if (stats.budget_pct === null) return line(uninvoiced);
-    const fill = el('span', { class: 'budget-fill' });
-    fill.style.width = `${Math.min(100, Math.max(0, stats.budget_pct))}%`;
-    const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [el('span', { class: 'budget-bar' }, [fill]), `${stats.budget_pct}%`]);
+    const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 13), `${stats.budget_pct}%`]);
     return line(uninvoiced, withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
 }
 
@@ -633,15 +631,13 @@ function markFlash(node: HTMLElement, entry: Entry): void {
 
 function entryRow(entry: Entry): HTMLElement {
     const running = !!entry.timer_started_at;
-    // the dot has its place kept on every row, so a timer starting or stopping moves nothing
-    const dot = running ? el('span', { class: 'live-dot', role: 'img', title: t('popup_timer_running'), 'aria-label': t('popup_timer_running') }) : '';
-    const children: (Node | string)[] = [entryText(entry), el('span', { class: 'entry-clock' }, [dot, entryTime(entry)])];
+    const children: (Node | string)[] = [entryText(entry), entryTime(entry)];
     if (running) {
-        const stop = el('button', { type: 'button', class: 'entry-btn stop', title: t('popup_stop') }, [icon('stop', 12)]);
+        const stop = el('button', { type: 'button', class: 'entry-btn stop', title: t('popup_stop') }, [icon('stop', 11)]);
         stop.addEventListener('click', () => stopTimer(stop));
         children.push(stop);
     } else if (isEditable(entry)) {
-        const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title') }, [icon('play', 12)]);
+        const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title') }, [icon('play', 14)]);
         play.disabled = !!cannotStart(entry.project_id);
         play.addEventListener('click', () => resumeEntry(entry, play));
         children.push(play);

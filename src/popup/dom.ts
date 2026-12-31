@@ -1,4 +1,6 @@
 // The one DOM helper the popup is written with: a tag, its attributes, its children.
+import { pie } from '../budgetPie';
+
 export const el = <K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Record<string, string> = {}, children: (Node | string)[] = []): HTMLElementTagNameMap[K] => {
     const node = document.createElement(tag);
     for (const [k, v] of Object.entries(attrs)) {
@@ -33,9 +35,16 @@ const filled = (d: string) => `<path d="${d}" fill="currentColor"/>`;
 const ICONS = {
     play: filled('M4.2 2.6v10.8a.6.6 0 0 0 .92.5l8.4-5.4a.6.6 0 0 0 0-1L5.12 2.1a.6.6 0 0 0-.92.5Z'),
     stop: filled('M4.6 3.2h6.8a1.4 1.4 0 0 1 1.4 1.4v6.8a1.4 1.4 0 0 1-1.4 1.4H4.6a1.4 1.4 0 0 1-1.4-1.4V4.6a1.4 1.4 0 0 1 1.4-1.4Z'),
-    /** Still open, not invoiced yet: a circle of ten dots. */
-    open: filled('M7.05 2.40a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM10.34 3.47a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM12.38 6.27a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM12.38 9.73a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM10.34 12.53a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM7.05 13.60a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM3.76 12.53a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM1.72 9.73a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM1.72 6.27a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0ZM3.76 3.47a0.95 0.95 0 1 0 1.9 0a0.95 0.95 0 1 0 -1.9 0Z'),
+    /** Hours not invoiced yet: a dotted hourglass. */
+    hourglass: '<path d="M2.13 0.75H1.25L1.95 1.48M3.88 0.75H5.63M7.38 0.75H9.13M10.88 0.75H12.63M14.38 0.75H15.25L14.53 1.48M13.08 2.92L11.63 4.38M10.18 5.83L8.73 7.28M7.28 8.72L5.83 10.18M4.38 11.62L2.93 13.07M1.48 14.53L0.75 15.25H1.66M3.47 15.25H5.28M7.09 15.25H8.91M10.72 15.25H12.53M14.34 15.25H15.25L14.55 14.53M13.15 13.07L11.75 11.62M10.35 10.18L8.95 8.72M7.55 7.28L6.15 5.83M4.75 4.38L3.35 2.92" fill="none" stroke="currentColor" stroke-width="1.1"/>',
     calendar: '<path d="M3.6 3.4h8.8a1.1 1.1 0 0 1 1.1 1.1v7.9a1.1 1.1 0 0 1-1.1 1.1H3.6a1.1 1.1 0 0 1-1.1-1.1V4.5a1.1 1.1 0 0 1 1.1-1.1ZM2.5 6.8h11M5.4 1.9v2.4M10.6 1.9v2.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+/** What is used of a budget: a dotted slice of a faint dotted circle. */
+export const budgetPie = (pct: number, size: number): SVGSVGElement => {
+    const { d, dash } = pie(pct);
+    const line = 'fill="none" stroke="currentColor" stroke-width="1.1"';
+    const rest = pct < 100 ? `<circle cx="8" cy="8" r="7" stroke-dasharray="1.93 1.45" ${line} opacity="0.4"/>` : '';
+    return svg('icon', size, `${rest}<path d="${d}" stroke-dasharray="${dash}" ${line}/>`, 16);
 };
 export const icon = (name: keyof typeof ICONS, size: number): SVGSVGElement => svg('icon', size, ICONS[name], 16);
 
