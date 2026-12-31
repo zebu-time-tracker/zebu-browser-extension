@@ -572,9 +572,10 @@ function statsLine(entry: Entry): HTMLElement | '' {
     const stats = statsFor(entry);
     if (!stats) return '';
     const parts: HTMLElement[] = [];
-    if (settings.showUninvoiced) {
+    // the server leaves out what a person may not see
+    if (settings.showUninvoiced && stats.uninvoiced_minutes != null) {
         const number = el('span');
-        const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 10), number]), '');
+        const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('stack', 10), number]), '');
         const draw = () => {
             const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
             number.textContent = hours;
@@ -584,7 +585,7 @@ function statsLine(entry: Entry): HTMLElement | '' {
         if (ticksWithTimer(entry)) tickers.push(draw);
         parts.push(uninvoiced);
     }
-    if (settings.showBudgets && stats.budget_pct !== null) {
+    if (settings.showBudgets && stats.budget_pct != null) {
         const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 13), `${stats.budget_pct}%`]);
         parts.push(withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
     }
