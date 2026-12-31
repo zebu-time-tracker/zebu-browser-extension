@@ -518,6 +518,9 @@
     "popup_no_client": {
         "message": "Bez klienta"
     },
+    "popup_ended": {
+        "message": "Zakończony $1"
+    },
     "popup_new_project_link": {
         "message": "Nowy projekt w Zebu ↗"
     },

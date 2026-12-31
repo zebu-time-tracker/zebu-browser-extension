@@ -74,3 +74,10 @@ test('searching matches the name the user gave and what the row resolves to', ()
     expect(filterPresets(rows, 'nothing here')).toEqual([]);
     expect(filterPresets(rows, '  ')).toHaveLength(2);
 });
+
+test('a preset on a project that takes no time today is blocked (issue 556)', () => {
+    const projects = [project({ ends_on: '2026-12-23', tracking_ends_on: '2026-12-23' })];
+    expect(presetRows([preset()], projects, '2026-12-23')[0].blocked).toBe(false);
+    expect(presetRows([preset()], projects, '2026-12-24')[0].blocked).toBe(true);
+    expect(presetRows([preset()], [project({ ends_on: '2026-12-23' })], '2026-12-24')[0].blocked).toBe(false);
+});

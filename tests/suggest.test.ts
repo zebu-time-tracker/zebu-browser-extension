@@ -1,4 +1,4 @@
-import { composeNotes, dice, entryMatchesIssue, mappingKey, normalize, remember, suggest, tokens } from '../src/suggest';
+import { composeNotes, dice, entryMatchesIssue, mappingKey, normalize, remember, suggest, tokens, topSuggestions } from '../src/suggest';
 import type { Issue, ProjectOption } from '../src/types';
 
 const issue: Issue = {
@@ -65,4 +65,14 @@ test('a running entry is recognised as this issue by its link', () => {
     expect(entryMatchesIssue('#123 Fix VAT rounding on credit notes', issue)).toBe(true);
     expect(entryMatchesIssue('Something else entirely', issue)).toBe(false);
     expect(entryMatchesIssue(null, issue)).toBe(false);
+});
+
+test('a project that takes no time on the day is never suggested, even when remembered (issue 556)', () => {
+    const over = projects.map((p) => (p.id === 'p2' ? { ...p, ends_on: '2026-12-23', tracking_ends_on: '2026-12-23' } : p));
+    const ranked = suggest(issue, over, remember({}, issue, 'p2', 't1'));
+    expect(topSuggestions(ranked, '2026-12-23')[0].project.id).toBe('p2');
+    expect(topSuggestions(ranked, '2026-12-24').map((s) => s.project.id)).toEqual(['p4']);
+    // ended without blocking: still the one to offer
+    const ended = projects.map((p) => (p.id === 'p2' ? { ...p, ends_on: '2026-12-23' } : p));
+    expect(topSuggestions(suggest(issue, ended, {}), '2026-12-24')[0].project.id).toBe('p2');
 });

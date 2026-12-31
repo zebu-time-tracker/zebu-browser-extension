@@ -1,4 +1,5 @@
 // Shared shapes between the content scripts, the service worker and the pages.
+import type { ProjectDates } from './projectDates';
 
 /** What a tracker page is about, as extracted by a site adapter. */
 export interface Issue {
@@ -17,7 +18,7 @@ export interface Issue {
 }
 
 /** Mirrors the Zebu API's project option (GET /api/timesheet), as the desktop's src/api.ts has it. */
-export interface ProjectOption {
+export interface ProjectOption extends ProjectDates {
     id: string;
     name: string;
     code: string | null;

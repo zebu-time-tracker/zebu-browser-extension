@@ -518,6 +518,9 @@
     "popup_no_client": {
         "message": "无客户"
     },
+    "popup_ended": {
+        "message": "已于 $1 结束"
+    },
     "popup_new_project_link": {
         "message": "在 Zebu 中新建项目 ↗"
     },

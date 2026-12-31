@@ -508,6 +508,7 @@ textarea:focus {
     opacity: 1;
 }
 /* the budget follows the uninvoiced hours: set apart by space, not by a separator character */
+.entry-ended + .entry-stats-dim,
 .entry-stats-dim + .budget-pill {
     margin-left: 8px;
 }
@@ -570,7 +571,7 @@ textarea:focus {
     align-items: center;
     justify-content: center;
 }
-.entry-btn.play:hover {
+.entry-btn.play:hover:enabled {
     background: var(--accent);
     border-color: var(--accent);
     color: #fff;
@@ -581,7 +582,8 @@ textarea:focus {
     color: #fff;
 }
 .entry-btn:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
+    cursor: default;
 }
 .entry-lock {
     font-size: 11px;
@@ -869,18 +871,19 @@ textarea:focus {
     text-align: center;
     font-weight: 600;
 }
-.last-timer-actions button:hover {
+.last-timer-actions button:hover:enabled {
     background: var(--accent-soft);
 }
 .last-timer-actions .last-timer-main {
     background: var(--accent);
     color: #fff;
 }
-.last-timer-actions .last-timer-main:hover {
+.last-timer-actions .last-timer-main:hover:enabled {
     background: var(--header-from);
 }
 .last-timer-actions button:disabled {
-    opacity: 0.6;
+    opacity: 0.45;
+    cursor: default;
 }
 .last-timer-actions button:focus-visible {
     outline: 2px solid var(--text);
@@ -1166,6 +1169,20 @@ textarea:focus {
 .picker-row.current {
     font-weight: 600;
 }
+.picker-row.blocked {
+    cursor: default;
+}
+/* a project that takes no time on the day: greyed out, its "Ended" label still readable */
+.picker-row.blocked .picker-project {
+    opacity: 0.45;
+}
+.picker-ended {
+    flex: none;
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: normal;
+    white-space: nowrap;
+}
 .picker-row.picker-none {
     color: var(--muted);
     font-weight: normal;
@@ -1287,6 +1304,10 @@ textarea:focus {
 }
 .preset-row.missing .preset-sub {
     color: var(--danger);
+}
+.preset-row.blocked .preset-name,
+.preset-row.blocked .preset-name + .preset-sub {
+    opacity: 0.45;
 }
 .preset-icon {
     flex: none;

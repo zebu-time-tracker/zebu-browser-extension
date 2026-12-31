@@ -10,6 +10,7 @@
 // each one records its workspace and the list is filtered by the connected
 // one. Presets of other workspaces are kept: reconnecting brings them back.
 import { fuzzyFilter } from './fuzzy';
+import { takesTimeOn } from './projectDates';
 import type { ProjectOption } from './types';
 
 export interface Preset {
@@ -90,6 +91,9 @@ export interface PresetRow {
     subtitle: string;
     /** The project has gone from this workspace: the row says so and cannot be started. */
     missing: boolean;
+    /** The project takes no time today: the row cannot be started. */
+    blocked: boolean;
+    project: ProjectOption | null;
 }
 
 /**
@@ -98,13 +102,13 @@ export interface PresetRow {
  * project shows its new name, and an archived one shows as missing instead of
  * starting a timer against an id the server would refuse.
  */
-export const presetRows = (presets: Preset[], projects: ProjectOption[]): PresetRow[] =>
+export const presetRows = (presets: Preset[], projects: ProjectOption[], today = ''): PresetRow[] =>
     presets.map((preset) => {
         const project = projects.find((p) => p.id === preset.project_id);
-        if (!project) return { preset, subtitle: '', missing: true };
+        if (!project) return { preset, subtitle: '', missing: true, blocked: false, project: null };
         const task = project.tasks.find((t) => t.id === preset.task_id);
         const subtitle = [project.client, project.code ? `${project.code}: ${project.name}` : project.name, task?.name].filter(Boolean).join(', ');
-        return { preset, subtitle, missing: false };
+        return { preset, subtitle, missing: false, blocked: !takesTimeOn(project, today), project };
     });
 
 /** The rows a search matches. Both halves of a row are searchable: the user's name and what it resolves to. */
