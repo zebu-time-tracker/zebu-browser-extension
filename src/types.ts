@@ -88,6 +88,10 @@ export interface Settings {
     appearance: 'system' | 'dark' | 'light';
     /** The project's code before its name, on rows and in the calendar. */
     showCodes: boolean;
+    /** The hours not invoiced yet, under a row's project. */
+    showUninvoiced: boolean;
+    /** How much of the project's budget is used, under a row's project. */
+    showBudgets: boolean;
 }
 
 /** The `broadcast` block of GET /api/me: where to open the socket and which private channel is this person's. */
@@ -206,4 +210,6 @@ export const DEFAULT_SETTINGS: Settings = {
     broadcast: null,
     appearance: 'system',
     showCodes: true,
+    showUninvoiced: true,
+    showBudgets: true,
 };

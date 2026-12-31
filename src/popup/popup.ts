@@ -571,19 +571,25 @@ function aboutLine(client: string | null | undefined, ended: string): HTMLElemen
 function statsLine(entry: Entry): HTMLElement | '' {
     const stats = statsFor(entry);
     if (!stats) return '';
-    const line = (...parts: HTMLElement[]) => el('span', { class: 'entry-about entry-stats' }, parts);
-    const number = el('span');
-    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 10), number]), '');
-    const draw = () => {
-        const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
-        number.textContent = hours;
-        setTip(uninvoiced, `${t('entry_uninvoiced')}: ${hours}`);
-    };
-    draw();
-    if (ticksWithTimer(entry)) tickers.push(draw);
-    if (stats.budget_pct === null) return line(uninvoiced);
-    const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 13), `${stats.budget_pct}%`]);
-    return line(uninvoiced, withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
+    const parts: HTMLElement[] = [];
+    if (settings.showUninvoiced) {
+        const number = el('span');
+        const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 10), number]), '');
+        const draw = () => {
+            const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
+            number.textContent = hours;
+            setTip(uninvoiced, `${t('entry_uninvoiced')}: ${hours}`);
+        };
+        draw();
+        if (ticksWithTimer(entry)) tickers.push(draw);
+        parts.push(uninvoiced);
+    }
+    if (settings.showBudgets && stats.budget_pct !== null) {
+        const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 13), `${stats.budget_pct}%`]);
+        parts.push(withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
+    }
+    // nothing left to say: no empty line either
+    return parts.length ? el('span', { class: 'entry-about entry-stats' }, parts) : '';
 }
 
 /** What an entry is about: project, task and notes, then client, uninvoiced and budget. A click edits it. */
@@ -1113,18 +1119,24 @@ function settingsPopout(): HTMLElement {
         idleEnabled.addEventListener('change', () => void saveIdle());
         idleMinutes.addEventListener('change', () => void saveIdle());
 
-        const showCodes = el('input', { type: 'checkbox', class: 'pref-codes' });
-        showCodes.checked = settings.showCodes;
-        showCodes.addEventListener('change', async () => {
-            settings = await saveSettings({ showCodes: showCodes.checked });
-            render();
-            document.querySelector<HTMLElement>('.pref-codes')?.focus();
-        });
+        // What a timer row shows besides the work itself.
+        const rowToggle = (key: 'showCodes' | 'showUninvoiced' | 'showBudgets', cls: string, label: string): HTMLElement => {
+            const box = el('input', { type: 'checkbox', class: cls });
+            box.checked = settings[key];
+            box.addEventListener('change', async () => {
+                settings = await saveSettings({ [key]: box.checked });
+                render();
+                document.querySelector<HTMLElement>(`.${cls}`)?.focus();
+            });
+            return el('label', { class: 'pref-row' }, [el('span', { class: 'pref-idle-label' }, [box, ` ${label}`])]);
+        };
 
         panel.append(
             el('div', { class: 'pref-panel', role: 'tabpanel' }, [
                 el('label', { class: 'pref-row' }, [el('span', { text: t('settings_appearance') }), appearance]),
-                el('label', { class: 'pref-row' }, [el('span', { class: 'pref-idle-label' }, [showCodes, ` ${t('settings_show_codes')}`])]),
+                rowToggle('showCodes', 'pref-codes', t('settings_show_codes')),
+                rowToggle('showUninvoiced', 'pref-uninvoiced', t('settings_show_uninvoiced')),
+                rowToggle('showBudgets', 'pref-budgets', t('settings_show_budgets')),
                 el('label', { class: 'pref-row' }, [
                     el('span', { class: 'pref-idle-label' }, [idleEnabled, ` ${t('options_idle_after')}`]),
                     el('span', { class: 'pref-idle' }, [idleMinutes, ` ${t('settings_min')}`]),

@@ -536,6 +536,12 @@
     "settings_show_codes": {
         "message": "プロジェクトコードを表示"
     },
+    "settings_show_uninvoiced": {
+        "message": "未請求時間を表示"
+    },
+    "settings_show_budgets": {
+        "message": "予算を表示"
+    },
     "settings_dark": {
         "message": "ダーク"
     },
