@@ -28,7 +28,7 @@
     --accent: #16a34a;
     --accent-soft: rgba(22, 163, 74, 0.18);
     --running: rgba(22, 163, 74, 0.18);
-    --rule: #707070;
+    --rule: #444;
     --danger: #ef4444;
     --warn: #d97706;
     --warn-soft: rgba(217, 119, 6, 0.16);
@@ -47,7 +47,7 @@
         --muted: #737373;
         --accent-soft: rgba(22, 163, 74, 0.12);
         --running: #effff4;
-        --rule: #1a1a1a;
+        --rule: #d9d9d9;
         --warn-text: #92400e;
     }
 }
@@ -61,7 +61,7 @@
     --muted: #737373;
     --accent-soft: rgba(22, 163, 74, 0.12);
     --running: #effff4;
-    --rule: #1a1a1a;
+    --rule: #d9d9d9;
     --warn-text: #92400e;
 }
 
