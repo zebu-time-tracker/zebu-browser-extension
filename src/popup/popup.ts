@@ -573,7 +573,7 @@ function statsLine(entry: Entry): HTMLElement | '' {
     if (!stats) return '';
     const line = (...parts: HTMLElement[]) => el('span', { class: 'entry-about entry-stats' }, parts);
     const number = el('span');
-    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 13), number]), '');
+    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('hourglass', 10), number]), '');
     const draw = () => {
         const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
         number.textContent = hours;
