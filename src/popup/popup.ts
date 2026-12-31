@@ -643,6 +643,8 @@ function entryRow(entry: Entry): HTMLElement {
         children.push(play);
     }
     if (entry.locked) children.push(el('span', { class: 'entry-lock', title: t('popup_invoiced'), text: '🔒' }));
+    // a closed week has no play buttons: hold the lock's place where other rows have one
+    else if (sheet.weekLocked && !running && dayEntries().some((e) => e.locked)) children.push(el('span', { class: 'entry-lock' }));
     // idle time nobody has answered for is part of the running timer: its clock includes it
     const asking = running && !!openIdle();
     if (asking) children.push(idleAsk());
