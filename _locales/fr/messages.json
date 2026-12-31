@@ -536,6 +536,15 @@
     "settings_show_codes": {
         "message": "Afficher les codes de projet"
     },
+    "settings_show_uninvoiced": {
+        "message": "Afficher les heures non facturées"
+    },
+    "settings_show_amounts": {
+        "message": "Afficher les montants non facturés"
+    },
+    "settings_show_budgets": {
+        "message": "Afficher les budgets"
+    },
     "settings_dark": {
         "message": "Sombre"
     },

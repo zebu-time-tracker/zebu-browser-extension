@@ -536,6 +536,15 @@
     "settings_show_codes": {
         "message": "Projectcodes tonen"
     },
+    "settings_show_uninvoiced": {
+        "message": "Ongefactureerde uren tonen"
+    },
+    "settings_show_amounts": {
+        "message": "Ongefactureerde bedragen tonen"
+    },
+    "settings_show_budgets": {
+        "message": "Budgetten tonen"
+    },
     "settings_dark": {
         "message": "Donker"
     },
