@@ -7,13 +7,14 @@
 // underneath when ＋ is pressed) and as a small window from a page's "Track
 // time" button (the sheet open over the day, for that issue). Vanilla DOM on
 // purpose — it starts instantly.
-import { followToday, headerDate, relativeDay, shiftDate, toDateString } from '../dates';
+import { weekStartOf } from '../calendar';
+import { followToday, headerDate, inWeek, relativeDay, shiftDate, toDateString } from '../dates';
 import { elapsedMinutes, formatMinutes, formatSpan, parseDuration } from '../duration';
 import { durationToSave, fieldAfterTask, isApplePlatform, isSaveShortcut, isStartKey, saveShortcutKeys } from '../entryForm';
 import type { PickedBy } from '../picker';
 import { budgetLevel, formatHoursShort } from '../entryStats';
 import { awayEnds, readIdlePrefill, type IdleAction, type IdlePrompt } from '../idle';
-import { cardFor, lastTimerFor, type LastTimer } from '../lastTimer';
+import { lastTimerFor, offersLastTimer, type LastTimer } from '../lastTimer';
 import { isHeld, POLL } from '../maintenance';
 import { call, CallError, errorText, t } from '../messaging';
 import { pageIssue, withSelection } from '../page';
@@ -24,10 +25,12 @@ import { composeNotes, entryMatchesIssue, suggest, topSuggestions } from '../sug
 import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectStats, type Settings, type State, type WeekSheet } from '../types';
 import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
-import { el, fullTitle, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
+import { calendarPanel, type Calendar } from './calendar';
+import { el, fullTitle, icon, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
 import { endedLabel } from './ended';
 import { projectPicker, taskPicker } from './picker';
+import { hideTip, setTip, withTip } from './tip';
 
 const app = document.getElementById('app')!;
 const isWindow = new URLSearchParams(location.search).has('window');
@@ -72,6 +75,8 @@ let presetsOpen = false;
 let settingsOpen = false;
 let settingsTab: 'settings' | 'shortcuts' = 'settings';
 let insights: Insights | null = null;
+/** The month, while it is open over the day. */
+let calendar: Calendar | null = null;
 /** Redrawn every few seconds while a clock runs: the running row, its day in the strip, the banner. */
 let tickers: (() => void)[] = [];
 
@@ -181,6 +186,7 @@ async function reload(): Promise<void> {
 }
 
 const closeOverlays = () => {
+    calendar = null;
     formOpen = false;
     editing = null;
     presetsOpen = false;
@@ -248,7 +254,8 @@ const openForm = (entry: Entry | null, focus?: 'duration') => {
 const runningExtra = (): number => (state.running ? Math.max(0, elapsedMinutes(state.running, now()) - state.running.minutes) : 0);
 
 const projectById = (id: string) => state.projects.find((p) => p.id === id) ?? null;
-const projectOf = (entry: Entry) => projectById(entry.project_id);
+/** The project's code, unless Settings hides them. */
+const codeOf = (projectId: string): string | null => (settings.showCodes ? (projectById(projectId)?.code ?? null) : null);
 /** "Ended Dec 23" when that keeps a timer from being started on the project today, else ''. */
 const cannotStart = (projectId: string): string => (takesTimeOn(projectById(projectId), today()) ? '' : endedLabel(projectById(projectId), today()));
 
@@ -264,6 +271,35 @@ const statsFor = (entry: Entry): ProjectStats | null => {
 
 
 // ---- the day view --------------------------------------------------------------
+
+function toggleCalendar(): void {
+    const opening = !calendar;
+    closeOverlays();
+    if (opening) {
+        calendar = calendarPanel({
+            selected: () => selectedDate,
+            today,
+            sheet: () => sheet,
+            now,
+            codeOf,
+            pick: (date) => {
+                calendar = null;
+                render();
+                if (date !== selectedDate) void goDate(date);
+            },
+            resized: () => fitCalendar(),
+        });
+    }
+    render();
+    calendar?.focusSelected();
+}
+
+/** The month floats over the day: a short day grows to hold it. */
+function fitCalendar(): void {
+    const popout = document.querySelector<HTMLElement>('.calendar-popout');
+    const main = document.querySelector<HTMLElement>('.main');
+    if (popout && main) main.style.minHeight = `${popout.offsetTop + popout.offsetHeight + 8}px`;
+}
 
 function header(): HTMLElement {
     const toggleInsights = () => {
@@ -285,6 +321,9 @@ function header(): HTMLElement {
         jump.addEventListener('click', () => void goDate(today()));
         actions.append(jump);
     }
+    const month = el('button', { type: 'button', class: `header-calendar${calendar ? ' active' : ''}`, title: t('calendar_title'), 'aria-label': t('calendar_title'), 'aria-expanded': String(!!calendar) }, [icon('calendar', 14)]);
+    month.addEventListener('click', toggleCalendar);
+    actions.append(month);
     const chart = el('button', { type: 'button', title: t('popup_insights') }, [svg('icon-chart', 13, ICON_CHART)]);
     chart.addEventListener('click', toggleInsights);
     actions.append(chart);
@@ -299,7 +338,7 @@ function weekStrip(): HTMLElement {
     next.addEventListener('click', () => shiftWeek(1));
     const strip = el('div', { class: 'week' }, [prev]);
     // no week fetched yet (an error on first load): still draw the days around the selected one
-    const weekStart = sheet.weekStart || shiftDate(selectedDate, -((new Date(`${selectedDate}T00:00:00`).getDay() + 6) % 7));
+    const weekStart = sheet.weekStart || weekStartOf(selectedDate);
     for (const day of weekDays(weekStart, sheet.entries, now())) {
         const total = el('span', { class: 'day-total', text: formatMinutes(day.minutes) });
         if (state.running?.date === day.date) {
@@ -313,60 +352,42 @@ function weekStrip(): HTMLElement {
     return strip;
 }
 
-/** The remembered timer's work, for a day its entry is not on: laid out as `entryText` does it. A value stored before the client was looks it up. */
-function rememberedText(l: LastTimer): HTMLElement {
-    const client = l.client ?? state.projects.find((p) => p.id === l.project_id)?.client ?? null;
-    const sub = [l.task, l.notes].filter(Boolean).join(' — ');
-    const ended = cannotStart(l.project_id);
-    return el('div', { class: 'entry-text' }, [
-        fullTitle(el('span', { class: 'entry-project clamp-2', text: l.project ?? '' }), l.project ?? ''),
-        client ? el('span', { class: 'entry-client', text: client }) : '',
-        sub ? fullTitle(el('span', { class: 'entry-sub clamp-2', text: sub }), sub) : '',
-        ended ? el('span', { class: 'entry-stats', text: ended }) : '',
-    ]);
-}
-
-/** "Last running timer", and from which day when that is not today. */
-const lastTimerHeading = (l: LastTimer): string =>
-    l.date === today() ? t('popup_last_active') : `${t('popup_last_active')} · ${relativeDay(l.date, today(), chrome.i18n.getUILanguage())}`;
+/** "Last running timer", and from which day. */
+const lastTimerHeading = (l: LastTimer): string => `${t('popup_last_active')} · ${relativeDay(l.date, today(), chrome.i18n.getUILanguage())}`;
 
 const dayEntries = (): Entry[] => sheet.entries.filter((e) => e.date === selectedDate);
 
-/** The entry the card above the list stands for: the running timer, or the last one. It is left out of the list. */
-const cardEntry = (): Entry | null => cardFor(state.running ? state.running.id : last?.entry_id, dayEntries(), sheet.weekLocked).row;
+/** Only an empty today offers the last timer. Once there are rows, each has its own ▶ and ■, and no row ever moves. */
+const showLastTimer = (): boolean =>
+    !state.running && !sheet.weekLocked && inWeek(today(), sheet.weekStart) && offersLastTimer(last?.date, selectedDate, today(), dayEntries().length);
 
-const showResumeBar = (): boolean => !state.running && !!last && cardFor(last.entry_id, dayEntries(), sheet.weekLocked).card;
-
-/** The card: a heading, the work and its time, and the buttons. With its entry in the day on show, it says and does all its row would. */
-function timerCard(heading: string, entry: Entry | null, work: () => (Node | string)[], buttons: HTMLElement[], running = false): HTMLElement {
-    const time = entry ? entryTime(entry) : null;
-    time?.classList.add('last-timer-time');
-    const card = el('section', { class: `last-timer${running ? ' is-running' : ''}`, ...(entry ? { 'data-entry': entry.id } : {}) }, [
-        el('p', { class: 'last-timer-head', text: heading }),
-        el('div', { class: 'last-timer-work' }, entry && time ? [entryText(entry), time] : work()),
-        el('div', { class: 'last-timer-actions' }, buttons),
-    ]);
-    if (entry) markFlash(card, entry);
-    return card;
-}
-
-function resumeBar(): HTMLElement | '' {
-    if (!showResumeBar() || !last) return '';
+/** An earlier day's timer, with the two ways to go on. A value stored before the client was looks it up. */
+function lastTimerCard(): HTMLElement | '' {
+    if (!showLastTimer() || !last) return '';
     const l = last;
-    const sameDay = l.date === today();
-    // green is the likelier one: going on with today's timer, or starting an earlier day's afresh
-    const resume = el('button', { type: 'button', class: sameDay ? 'last-timer-main' : '', text: sameDay ? `▶ ${t('popup_resume')}` : t('newday_resume_old') });
+    const resume = el('button', { type: 'button', text: t('newday_resume_old') });
     resume.addEventListener('click', () => void act(() => call<State>({ type: 'timer:resume', entryId: l.entry_id, projectId: l.project_id, keepDate: true }).then((s) => showEntry(s.running)), undefined, resume));
-    const start = el('button', { type: 'button', class: sameDay ? '' : 'last-timer-main', text: sameDay ? t('popup_start_new_timer') : `▶ ${t('newday_start_today')}` });
+    const start = el('button', { type: 'button', class: 'last-timer-main' }, [icon('play', 12), t('newday_start_today')]);
     start.addEventListener('click', () => void act(() => call<State>({ type: 'timer:start-again' }).then((s) => showEntry(s.running)), undefined, start));
     // going on with the old entry is time on its own day; starting it again is time today
     resume.disabled = !takesTimeOn(projectById(l.project_id), l.date);
     start.disabled = !!cannotStart(l.project_id);
-    return timerCard(lastTimerHeading(l), cardEntry(), () => [rememberedText(l), l.minutes !== null ? el('span', { class: 'last-timer-time', text: formatMinutes(l.minutes) }) : ''], [resume, start]);
+    return el('section', { class: 'last-timer' }, [
+        el('p', { class: 'last-timer-head', text: lastTimerHeading(l) }),
+        el('div', { class: 'last-timer-work' }, [
+            el('div', { class: 'entry-text' }, [
+                projectName(l.project_id, l.project),
+                workLine(l),
+                aboutLine(l.client ?? projectById(l.project_id)?.client, cannotStart(l.project_id)),
+            ]),
+            l.minutes !== null ? el('span', { class: 'entry-time', text: formatMinutes(l.minutes) }) : '',
+        ]),
+        el('div', { class: 'last-timer-actions' }, [resume, start]),
+    ]);
 }
 
-/** Whether the running timer has its own row in the day that is shown, rather than the card. */
-const runningRowShown = (): boolean => !!state.running && !cardEntry() && dayEntries().some((e) => e.id === state.running!.id);
+/** Whether the running timer has its own row in the day that is shown. */
+const runningRowShown = (): boolean => !!state.running && dayEntries().some((e) => e.id === state.running!.id);
 
 /** The question that stands for the running timer, whether or not its card was put away. */
 function openIdle(): IdlePrompt | null {
@@ -441,7 +462,7 @@ function idleAsk(project = ''): HTMLElement | '' {
     ]);
 }
 
-/** The question while the running timer has no row in the list: under its card or its banner, or by itself. */
+/** The question while the running timer has no row in the list: under its banner, or by itself. */
 function idleElsewhere(banner: HTMLElement | ''): HTMLElement | '' {
     if (!openIdle() || runningRowShown()) return banner;
     if (!banner) return idleAsk(state.running?.project ?? '');
@@ -468,15 +489,6 @@ function fitIdleCard(): void {
         const over = card.getBoundingClientRect().bottom - list.getBoundingClientRect().bottom + 14;
         if (over > 0) list.scrollTop += over;
     }
-}
-
-/** The running timer in the last timer's place, so that stopping it only swaps the buttons. On another day it has the banner below. */
-function runningCard(): HTMLElement | '' {
-    const entry = state.running ? cardEntry() : null;
-    if (!entry) return '';
-    const stop = el('button', { type: 'button', text: `■ ${t('popup_stop')}` });
-    stop.addEventListener('click', () => stopTimer(stop));
-    return timerCard(t('popup_timer_running'), entry, () => [], [stop], true);
 }
 
 /** A timer running on a day other than the one shown, pinned above the list as a jump target. */
@@ -530,51 +542,69 @@ function openProjectIcon(projectId: string): HTMLElement {
 const isEditable = (entry: Entry): boolean => !entry.locked && !sheet.weekLocked;
 const ticksWithTimer = (entry: Entry): boolean => !!state.running && (!!entry.timer_started_at || state.running.project_id === entry.project_id);
 
-/** What an entry is about: project, client, task and notes, budget. A click edits it. */
+/** `[CODE] Project`: two lines at most, then "…"; hovering a cut one shows it whole (issue 531). */
+function projectName(projectId: string, project: string | null, ...after: (Node | string)[]): HTMLElement {
+    const code = codeOf(projectId);
+    const name = el('span', { class: 'entry-name clamp-2' }, [code ? el('span', { class: 'entry-code', text: `[${code}] ` }) : '', project ?? '']);
+    return el('span', { class: 'entry-project' }, [fullTitle(name, `${code ? `[${code}] ` : ''}${project ?? ''}`), ...after]);
+}
+
+/** `task — notes`. */
+function workLine(work: Pick<Entry, 'task' | 'notes'>): HTMLElement | '' {
+    const text = [work.task, work.notes].filter(Boolean).join(' — ');
+    return text ? fullTitle(el('span', { class: 'entry-sub clamp-2', text }), text) : '';
+}
+
+/** One quiet line for what is about the project rather than the work: the client, which alone gives way when it is long, then the rest. */
+function aboutLine(client: string | null | undefined, ended: string, ...stats: HTMLElement[]): HTMLElement | '' {
+    if (!client && !ended && !stats.length) return '';
+    return el('span', { class: 'entry-stats' }, [
+        client ? fullTitle(el('span', { class: 'entry-client', text: client }), client) : '',
+        ended ? el('span', { class: 'entry-stat', text: ended }) : '',
+        ...stats,
+    ]);
+}
+
+/** Hours not invoiced yet and the budget used: a symbol and a number each, the words in the tooltip. */
+function statParts(entry: Entry): HTMLElement[] {
+    const stats = statsFor(entry);
+    if (!stats) return [];
+    const number = el('span');
+    const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('open', 12), number]), '');
+    const draw = () => {
+        const hours = formatHoursShort(statsFor(entry)?.uninvoiced_minutes ?? 0, chrome.i18n.getUILanguage());
+        number.textContent = hours;
+        setTip(uninvoiced, `${t('entry_uninvoiced')}: ${hours}`);
+    };
+    draw();
+    if (ticksWithTimer(entry)) tickers.push(draw);
+    if (stats.budget_pct === null) return [uninvoiced];
+    const fill = el('span', { class: 'budget-fill' });
+    fill.style.width = `${Math.min(100, Math.max(0, stats.budget_pct))}%`;
+    const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [el('span', { class: 'budget-bar' }, [fill]), `${stats.budget_pct}%`]);
+    return [uninvoiced, withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`)];
+}
+
+/** What an entry is about: project, task and notes, then client, uninvoiced and budget. A click edits it. */
 function entryText(entry: Entry): HTMLElement {
     const editable = isEditable(entry);
-    const project = projectOf(entry);
-
-    const projectLine = el('span', { class: 'entry-project' });
-    // the name takes two lines at most, then "…"; hovering a cut one shows it whole (issue 531)
-    const projectName = fullTitle(el('span', { class: 'entry-project-name clamp-2' }), `${project?.code ? `[${project.code}] ` : ''}${entry.project ?? ''}`);
-    projectLine.append(projectName);
-    if (project?.code) projectName.append(el('span', { class: 'entry-code', text: `[${project.code}]` }));
-    projectName.append(entry.project ?? '');
-    // "View project" as an open-in-browser icon at the end of the name
-    // (board #445). It sits inside the clickable text, so it stops the click
-    // reaching the edit sheet.
-    if (entry.project_id) projectName.append(openProjectIcon(entry.project_id));
+    // "View project" as an open-in-browser icon at the end of the name (board
+    // #445). It sits inside the clickable text, so it stops the click reaching
+    // the edit sheet.
+    const name = projectName(entry.project_id, entry.project, entry.project_id ? openProjectIcon(entry.project_id) : '');
     // agentic work: what the Claude Code hook measured on this timer
+    let waiting: HTMLElement | '' = '';
     if (entry.agent_waiting || (entry.waiting_minutes ?? 0) > 0) {
         const label = entry.agent_waiting && !(entry.waiting_minutes ?? 0) ? t('popup_waiting_now') : `⏳ ${t('popup_waiting', String(entry.waiting_minutes ?? 0))}${entry.agent_waiting ? ' …' : ''}`;
-        projectLine.append(el('span', { class: `entry-waiting${entry.agent_waiting ? ' live' : ''}`, text: label }));
+        waiting = el('span', { class: `entry-waiting${entry.agent_waiting ? ' live' : ''}`, text: label });
     }
-
-    // "Uninvoiced: 32h" then the budget pill "Budget: 62%" (board #420).
-    const stats = el('span', { class: 'entry-stats' });
-    const drawStats = () => {
-        const s = statsFor(entry);
-        stats.replaceChildren();
-        const ended = isEditable(entry) && !entry.timer_started_at ? cannotStart(entry.project_id) : '';
-        stats.hidden = !s && !ended;
-        if (ended) stats.append(el('span', { class: 'entry-ended', text: ended }));
-        if (!s) return;
-        stats.append(el('span', { class: 'entry-stats-dim', text: `${t('entry_uninvoiced')}: ${formatHoursShort(s.uninvoiced_minutes, chrome.i18n.getUILanguage())}` }));
-        if (s.budget_pct !== null) {
-            stats.append(el('span', { class: `budget-pill ${budgetLevel(s.budget_pct)}`, text: `${t('entry_budget')}: ${s.budget_pct}%` }));
-        }
-    };
-    drawStats();
-
     const text = el('div', { class: `entry-text${editable ? ' editable' : ''}`, ...(editable ? { title: t('popup_edit_entry') } : {}) }, [
-        projectLine,
-        project?.client ? el('span', { class: 'entry-client', text: project.client }) : '',
-        fullTitle(el('span', { class: 'entry-sub clamp-2', text: [entry.task, entry.notes].filter(Boolean).join(' — ') || ' ' }), [entry.task, entry.notes].filter(Boolean).join(' — ')),
-        stats,
+        name,
+        waiting,
+        workLine(entry),
+        aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : '', ...statParts(entry)),
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
-    if (ticksWithTimer(entry)) tickers.push(drawStats);
     return text;
 }
 
@@ -599,13 +629,15 @@ function markFlash(node: HTMLElement, entry: Entry): void {
 
 function entryRow(entry: Entry): HTMLElement {
     const running = !!entry.timer_started_at;
-    const children: (Node | string)[] = [entryText(entry), entryTime(entry)];
+    // the dot has its place kept on every row, so a timer starting or stopping moves nothing
+    const dot = running ? el('span', { class: 'live-dot', role: 'img', title: t('popup_timer_running'), 'aria-label': t('popup_timer_running') }) : '';
+    const children: (Node | string)[] = [entryText(entry), el('span', { class: 'entry-clock' }, [dot, entryTime(entry)])];
     if (running) {
-        const stop = el('button', { type: 'button', class: 'entry-btn stop', title: t('popup_stop'), text: '■' });
+        const stop = el('button', { type: 'button', class: 'entry-btn stop', title: t('popup_stop') }, [icon('stop', 12)]);
         stop.addEventListener('click', () => stopTimer(stop));
         children.push(stop);
     } else if (isEditable(entry)) {
-        const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title'), text: '▶' });
+        const play = el('button', { type: 'button', class: 'entry-btn play', title: t('popup_resume_title') }, [icon('play', 12)]);
         play.disabled = !!cannotStart(entry.project_id);
         play.addEventListener('click', () => resumeEntry(entry, play));
         children.push(play);
@@ -621,13 +653,15 @@ function entryRow(entry: Entry): HTMLElement {
 }
 
 function entriesList(): HTMLElement {
-    const carded = cardEntry();
-    const entries = dayEntries().filter((e) => e.id !== carded?.id);
-    const list = el('main', { class: 'entries' });
+    const entries = dayEntries();
+    const offered = showLastTimer();
+    // The last timer's card says all an empty today has to say: no blank list
+    // under it, unless something opened over the day needs the room.
+    const list = el('main', { class: `entries${offered && !presetsOpen && !settingsOpen ? ' compact' : ''}` });
     if (errorMessage) list.append(el('p', { class: 'error', text: errorMessage }));
     if (sheet.weekLocked) list.append(el('p', { class: 'muted locked-note', text: t('popup_week_locked') }));
-    if (!entries.length) {
-        const empty = el('div', { class: `empty${state.running || showResumeBar() ? ' raised' : ''}` });
+    if (!entries.length && !offered) {
+        const empty = el('div', { class: `empty${state.running ? ' raised' : ''}` });
         if (!sheet.weekLocked) {
             const add = el('button', { type: 'button', class: 'btn-outline', text: selectedDate === today() ? t('popup_new_timer') : t('popup_add_entry') });
             add.addEventListener('click', () => openForm(null));
@@ -1077,9 +1111,18 @@ function settingsPopout(): HTMLElement {
         idleEnabled.addEventListener('change', () => void saveIdle());
         idleMinutes.addEventListener('change', () => void saveIdle());
 
+        const showCodes = el('input', { type: 'checkbox', class: 'pref-codes' });
+        showCodes.checked = settings.showCodes;
+        showCodes.addEventListener('change', async () => {
+            settings = await saveSettings({ showCodes: showCodes.checked });
+            render();
+            document.querySelector<HTMLElement>('.pref-codes')?.focus();
+        });
+
         panel.append(
             el('div', { class: 'pref-panel', role: 'tabpanel' }, [
                 el('label', { class: 'pref-row' }, [el('span', { text: t('settings_appearance') }), appearance]),
+                el('label', { class: 'pref-row' }, [el('span', { class: 'pref-idle-label' }, [showCodes, ` ${t('settings_show_codes')}`])]),
                 el('label', { class: 'pref-row' }, [
                     el('span', { class: 'pref-idle-label' }, [idleEnabled, ` ${t('options_idle_after')}`]),
                     el('span', { class: 'pref-idle' }, [idleMinutes, ` ${t('settings_min')}`]),
@@ -1214,14 +1257,24 @@ const destroyInsights = () => {
 function renderMain(): void {
     window.clearInterval(tick);
     tickers = [];
+    hideTip();
+    const active = document.activeElement;
+    const held = active instanceof HTMLElement && calendar?.el.contains(active) ? active : null;
     const main = el('div', { class: `main${formOpen ? ' has-sheet' : ''}` }, [header()]);
     if (view === 'insights') {
         if (!insights) insights = insightsPanel({ running: () => state.running, now });
         main.append(insights.el);
     } else {
         destroyInsights();
-        main.append(weekStrip(), resumeBar(), idleElsewhere(runningCard() || runningElsewhere()), entriesList(), footer());
+        main.append(weekStrip(), lastTimerCard(), idleElsewhere(runningElsewhere()), entriesList(), footer());
         if (formOpen) main.append(entrySheet());
+        if (calendar) {
+            const backdrop = el('div', { class: 'popover-backdrop' });
+            backdrop.addEventListener('click', toggleCalendar);
+            main.append(backdrop, el('div', { class: 'calendar-popout' }, [calendar.el]));
+            calendar.refresh();
+            tickers.push(calendar.refresh);
+        }
         if (presetsOpen && !sheet.weekLocked) {
             const backdrop = el('div', { class: 'popover-backdrop' });
             backdrop.addEventListener('click', () => {
@@ -1241,6 +1294,8 @@ function renderMain(): void {
     }
     app.replaceChildren(main);
     fitIdleCard();
+    fitCalendar();
+    if (held) calendar?.refocus(held);
     if (tickers.length) tick = window.setInterval(() => tickers.forEach((fn) => fn()), 10_000);
 }
 
@@ -1250,9 +1305,15 @@ function render(): void {
     renderMain();
 }
 
-// Escape closes whatever is on top: the presets, the settings, the sheet.
+// Escape closes whatever is on top: the calendar, the presets, the settings, the sheet.
 window.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
+    if (calendar) {
+        e.preventDefault();
+        toggleCalendar();
+        document.querySelector<HTMLElement>('.header-calendar')?.focus();
+        return;
+    }
     if (presetsOpen) presetsOpen = false;
     else if (settingsOpen) settingsOpen = false;
     else if (formOpen && !isWindow) {

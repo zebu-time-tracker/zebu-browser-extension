@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "Annuleren"
     },
-    "popup_resume": {
-        "message": "Hervatten"
-    },
     "popup_last_active": {
         "message": "Laatst gelopen timer"
-    },
-    "popup_start_new_timer": {
-        "message": "Nieuwe starten"
     },
     "popup_presets": {
         "message": "Sjablonen"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "Weergave"
     },
+    "settings_show_codes": {
+        "message": "Projectcodes tonen"
+    },
     "settings_dark": {
         "message": "Donker"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "Opnieuw beginnen"
+    },
+    "calendar_title": {
+        "message": "Kalender"
+    },
+    "calendar_previous_month": {
+        "message": "Vorige maand"
+    },
+    "calendar_next_month": {
+        "message": "Volgende maand"
+    },
+    "calendar_no_time": {
+        "message": "Geen tijd geregistreerd"
     }
 }

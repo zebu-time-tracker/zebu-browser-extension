@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "Cancel"
     },
-    "popup_resume": {
-        "message": "Resume"
-    },
     "popup_last_active": {
         "message": "Last running timer"
-    },
-    "popup_start_new_timer": {
-        "message": "Start new"
     },
     "popup_presets": {
         "message": "Presets"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "Appearance"
     },
+    "settings_show_codes": {
+        "message": "Show project codes"
+    },
     "settings_dark": {
         "message": "Dark"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "Start again"
+    },
+    "calendar_title": {
+        "message": "Calendar"
+    },
+    "calendar_previous_month": {
+        "message": "Previous month"
+    },
+    "calendar_next_month": {
+        "message": "Next month"
+    },
+    "calendar_no_time": {
+        "message": "No time tracked"
     }
 }

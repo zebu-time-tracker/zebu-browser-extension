@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "Annuler"
     },
-    "popup_resume": {
-        "message": "Reprendre"
-    },
     "popup_last_active": {
         "message": "Dernier minuteur actif"
-    },
-    "popup_start_new_timer": {
-        "message": "Nouveau minuteur"
     },
     "popup_presets": {
         "message": "Modèles"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "Apparence"
     },
+    "settings_show_codes": {
+        "message": "Afficher les codes de projet"
+    },
     "settings_dark": {
         "message": "Sombre"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "Recommencer"
+    },
+    "calendar_title": {
+        "message": "Calendrier"
+    },
+    "calendar_previous_month": {
+        "message": "Mois précédent"
+    },
+    "calendar_next_month": {
+        "message": "Mois suivant"
+    },
+    "calendar_no_time": {
+        "message": "Aucun temps suivi"
     }
 }

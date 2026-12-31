@@ -41,3 +41,13 @@ test('every request names the device time zone, so "today" is the person\'s day 
     expect(url).toBe('https://studio.zebu.work/api/summary?banked=1');
     expect((init.headers as Record<string, string>)['X-Timezone']).toBe('Europe/Berlin');
 });
+
+test('a month of day totals is asked for by its first and last day', async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{"days":[]}', { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+
+    const { api } = await import('../src/api');
+    await api.report('2026-12-01', '2026-12-31');
+
+    expect(fetch.mock.calls[0][0]).toBe('https://studio.zebu.work/api/companion/report?from=2026-12-01&to=2026-12-31');
+});

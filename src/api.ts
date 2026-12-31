@@ -183,6 +183,8 @@ export const api = {
     idleTimer: (payload: { idle_started_at: string; action: IdleAction; entry_id?: string; threshold_seconds?: number; idle_seconds?: number }) =>
         request<{ applied?: boolean; stale?: boolean; entry: Entry | null; idle?: IdleSpan | null }>('POST', '/timer/idle', payload),
     summary: () => request<Summary>('GET', '/summary?banked=1'),
+    /** One's own minutes a day between two dates; days with none are left out, and no days at all may come as []. */
+    report: (from: string, to: string) => request<{ days: Record<string, number> | [] }>('GET', `/companion/report?from=${from}&to=${to}`),
     // Finished blocks, the same calls the desktop makes (board #267). The
     // server refuses edits to locked entries and approved weeks.
     addEntry: (payload: { project_id: string; task_id?: string | null; date: string; minutes: number; notes?: string | null; idle?: { entry_id: string; idle_started_at: string; idle_seconds: number; threshold_seconds: number } }) =>

@@ -256,14 +256,8 @@
     "popup_cancel": {
         "message": "キャンセル"
     },
-    "popup_resume": {
-        "message": "再開"
-    },
     "popup_last_active": {
         "message": "最後に動かしたタイマー"
-    },
-    "popup_start_new_timer": {
-        "message": "新しく開始"
     },
     "popup_presets": {
         "message": "プリセット"
@@ -539,6 +533,9 @@
     "settings_appearance": {
         "message": "外観"
     },
+    "settings_show_codes": {
+        "message": "プロジェクトコードを表示"
+    },
     "settings_dark": {
         "message": "ダーク"
     },
@@ -588,5 +585,17 @@
     },
     "popup_connecting_restart": {
         "message": "最初からやり直す"
+    },
+    "calendar_title": {
+        "message": "カレンダー"
+    },
+    "calendar_previous_month": {
+        "message": "前の月"
+    },
+    "calendar_next_month": {
+        "message": "次の月"
+    },
+    "calendar_no_time": {
+        "message": "記録された時間はありません"
     }
 }
