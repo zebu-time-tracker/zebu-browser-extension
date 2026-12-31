@@ -1137,6 +1137,7 @@ function settingsPopout(): HTMLElement {
                 rowToggle('showCodes', 'pref-codes', t('settings_show_codes')),
                 rowToggle('showUninvoiced', 'pref-uninvoiced', t('settings_show_uninvoiced')),
                 rowToggle('showBudgets', 'pref-budgets', t('settings_show_budgets')),
+                el('hr', { class: 'sep' }),
                 el('label', { class: 'pref-row' }, [
                     el('span', { class: 'pref-idle-label' }, [idleEnabled, ` ${t('options_idle_after')}`]),
                     el('span', { class: 'pref-idle' }, [idleMinutes, ` ${t('settings_min')}`]),
