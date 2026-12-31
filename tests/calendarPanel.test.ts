@@ -56,10 +56,25 @@ test('a day pointed at before the totals arrive loads its items once they do', a
     expect(messages).toHaveLength(2);
 });
 
+test('it opens as the month alone, and a day says what it holds only while pointed at', () => {
+    const { el } = open();
+    const detail = el.querySelector<HTMLElement>('.cal-detail')!;
+    expect(detail.hidden).toBe(true);
+    point(el, '2026-12-31');
+    expect(detail.hidden).toBe(false);
+    el.querySelector('.cal-grid')!.dispatchEvent(new MouseEvent('mouseleave'));
+    expect(detail.hidden).toBe(true);
+});
+
 test("the popup's own week is counted from its entries, a running timer included", () => {
-    expect(text(open().el, '[data-day="2026-12-31"] .cal-time')).toBe('0:30');
+    const { el } = open();
+    expect(el.querySelector('[data-day="2026-12-31"]')!.getAttribute('aria-label')).toContain('0:30');
+    point(el, '2026-12-31');
+    expect(text(el, '.cal-item-time')).toBe('0:30');
 });
 
 test('without project codes the items have none', () => {
-    expect(text(open(null).el, '.cal-item-name')).toBe('Waffle menu redesign');
+    const { el } = open(null);
+    point(el, '2026-12-31');
+    expect(text(el, '.cal-item-name')).toBe('Waffle menu redesign');
 });

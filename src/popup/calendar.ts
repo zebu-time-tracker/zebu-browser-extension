@@ -1,5 +1,5 @@
-// A month at a glance, the desktop's Calendar.vue: what each day holds, and
-// on hover what it was spent on. The totals are one request a month. A day's
+// A month as a heat map, the desktop's Calendar.vue: the more hours, the
+// greener the day. Pointing at a day says how many and on what. The totals are one request a month. A day's
 // entries come with its week, fetched when the day is first pointed at.
 //
 // The popup keeps the panel across its redraws, so the month, the day pointed
@@ -52,7 +52,6 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
         inHand(date)
             ? deps.sheet().entries.filter((e) => e.date === date).reduce((sum, e) => sum + elapsed(e), 0)
             : (totals[date] ?? 0);
-    const shown = (): string | null => pointed ?? (deps.selected().startsWith(month) ? deps.selected() : null);
 
     const title = el('span', { class: 'cal-title', 'aria-live': 'polite' });
     const nav = (label: string, text: string, months: number) => {
@@ -79,23 +78,22 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
     const cellOf = (date: string) => grid.querySelector<HTMLElement>(`[data-day="${date}"]`);
 
     const drawDays = () => {
-        const tabStop = shown() ?? `${month}-01`;
+        const tabStop = pointed ?? (deps.selected().startsWith(month) ? deps.selected() : `${month}-01`);
         for (const cell of grid.querySelectorAll<HTMLElement>('.cal-day')) {
             const date = cell.dataset.day!;
             const minutes = minutesOn(date);
-            const time = minutes ? formatMinutes(minutes) : '';
             cell.className = `cal-day heat-${heat(minutes)}${date === deps.selected() ? ' selected' : ''}${date === deps.today() ? ' today' : ''}`;
             cell.tabIndex = date === tabStop ? 0 : -1;
-            cell.setAttribute('aria-label', `${headerDate(date, locale)}, ${time || t('calendar_no_time')}`);
+            cell.setAttribute('aria-label', `${headerDate(date, locale)}, ${minutes ? formatMinutes(minutes) : t('calendar_no_time')}`);
             if (date === deps.today()) cell.setAttribute('aria-current', 'date');
             else cell.removeAttribute('aria-current');
-            cell.querySelector('.cal-time')!.textContent = time;
         }
     };
 
     const drawDetail = () => {
         detail.replaceChildren();
-        const date = shown();
+        const date = pointed;
+        detail.hidden = !date;
         if (!date) return;
         const minutes = minutesOn(date);
         const entries = (inHand(date) ? deps.sheet().entries : weeks.get(weekStartOf(date)))?.filter((e) => e.date === date);
@@ -126,7 +124,7 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
     /** Fetch the week of the day on show, if it holds something and is not here yet. */
     const wantEntries = () => {
         window.clearTimeout(settle);
-        const date = shown();
+        const date = pointed;
         if (!date || inHand(date) || !minutesOn(date)) return;
         const week = weekStartOf(date);
         if (weeks.has(week) || pending.has(week)) return;
@@ -188,7 +186,7 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
             ...letters.map((letter) => el('span', { class: 'cal-letter', 'aria-hidden': 'true', text: letter })),
             ...monthGrid(month).map((date) => {
                 if (!date) return el('span');
-                const cell = el('button', { type: 'button', 'data-day': date, class: 'cal-day' }, [el('span', { class: 'cal-number', text: String(Number(date.slice(8))) }), el('span', { class: 'cal-time' })]);
+                const cell = el('button', { type: 'button', 'data-day': date, class: 'cal-day' }, [el('span', { class: 'cal-number', text: String(Number(date.slice(8))) })]);
                 cell.addEventListener('mouseenter', () => point(date));
                 cell.addEventListener('focus', () => point(date));
                 cell.addEventListener('keydown', (e) => onKey(e, date));
@@ -210,6 +208,9 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
             node.focus();
             point(was);
         },
-        focusSelected: () => cellOf(deps.selected())?.focus(),
+        focusSelected: () => {
+            cellOf(deps.selected())?.focus();
+            point(null); // the keyboard's place, not a day asked about
+        },
     };
 }

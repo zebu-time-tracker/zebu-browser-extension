@@ -556,19 +556,22 @@ function workLine(work: Pick<Entry, 'task' | 'notes'>): HTMLElement | '' {
 }
 
 /** One quiet line for what is about the project rather than the work: the client, which alone gives way when it is long, then the rest. */
-function aboutLine(client: string | null | undefined, ended: string, ...stats: HTMLElement[]): HTMLElement | '' {
-    if (!client && !ended && !stats.length) return '';
-    return el('span', { class: 'entry-stats' }, [
+function aboutLine(client: string | null | undefined, ended: string): HTMLElement | '' {
+    if (!client && !ended) return '';
+    return el('span', { class: 'entry-about' }, [
         client ? fullTitle(el('span', { class: 'entry-client', text: client }), client) : '',
         ended ? el('span', { class: 'entry-stat', text: ended }) : '',
-        ...stats,
     ]);
 }
 
-/** Hours not invoiced yet and the budget used: a symbol and a number each, the words in the tooltip. */
-function statParts(entry: Entry): HTMLElement[] {
+/**
+ * Hours not invoiced yet and the budget used: a symbol and a number each, the
+ * words in the tooltip. A line of its own, so a long client moves nothing.
+ */
+function statsLine(entry: Entry): HTMLElement | '' {
     const stats = statsFor(entry);
-    if (!stats) return [];
+    if (!stats) return '';
+    const line = (...parts: HTMLElement[]) => el('span', { class: 'entry-about entry-stats' }, parts);
     const number = el('span');
     const uninvoiced = withTip(el('span', { class: 'entry-stat' }, [icon('open', 12), number]), '');
     const draw = () => {
@@ -578,11 +581,11 @@ function statParts(entry: Entry): HTMLElement[] {
     };
     draw();
     if (ticksWithTimer(entry)) tickers.push(draw);
-    if (stats.budget_pct === null) return [uninvoiced];
+    if (stats.budget_pct === null) return line(uninvoiced);
     const fill = el('span', { class: 'budget-fill' });
     fill.style.width = `${Math.min(100, Math.max(0, stats.budget_pct))}%`;
     const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [el('span', { class: 'budget-bar' }, [fill]), `${stats.budget_pct}%`]);
-    return [uninvoiced, withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`)];
+    return line(uninvoiced, withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
 }
 
 /** What an entry is about: project, task and notes, then client, uninvoiced and budget. A click edits it. */
@@ -602,7 +605,8 @@ function entryText(entry: Entry): HTMLElement {
         name,
         waiting,
         workLine(entry),
-        aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : '', ...statParts(entry)),
+        aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : ''),
+        statsLine(entry),
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
     return text;
