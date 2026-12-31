@@ -82,7 +82,7 @@ export function calendarPanel(deps: CalendarDeps): Calendar {
         for (const cell of grid.querySelectorAll<HTMLElement>('.cal-day')) {
             const date = cell.dataset.day!;
             const minutes = minutesOn(date);
-            cell.className = `cal-day heat-${heat(minutes)}${date === deps.selected() ? ' selected' : ''}${date === deps.today() ? ' today' : ''}`;
+            cell.className = `cal-day heat-${heat(minutes)}${date === deps.today() ? ' today' : ''}`;
             cell.tabIndex = date === tabStop ? 0 : -1;
             cell.setAttribute('aria-label', `${headerDate(date, locale)}, ${minutes ? formatMinutes(minutes) : t('calendar_no_time')}`);
             if (date === deps.today()) cell.setAttribute('aria-current', 'date');
