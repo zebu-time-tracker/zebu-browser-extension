@@ -30,10 +30,10 @@ export const hideTip = () => {
     removeEventListener('scroll', hideTip, true);
 };
 
-const show = (node: HTMLElement) => {
+const show = (node: HTMLElement, text = node.getAttribute('aria-label') ?? '') => {
     hideTip();
     owner = node;
-    tip = el('div', { class: 'tip', 'aria-hidden': 'true', text: node.getAttribute('aria-label') ?? '' });
+    tip = el('div', { class: 'tip', 'aria-hidden': 'true', text });
     document.body.append(tip);
     place(node);
     const titled = node.closest<HTMLElement>('[title]');
@@ -63,3 +63,22 @@ export const withTip = <T extends HTMLElement>(node: T, text: string): T => {
     node.addEventListener('blur', hideTip);
     return node;
 };
+
+/** A tooltip for something that already has its own role and name, or that only sometimes needs one: '' shows none. */
+export const hoverTip = <T extends HTMLElement>(node: T, text: () => string): T => {
+    node.addEventListener('mouseenter', () => {
+        const words = text();
+        if (words) show(node, words);
+    });
+    node.addEventListener('mouseleave', () => owner === node && hideTip());
+    return node;
+};
+
+/**
+ * The full text, but only while the line is cut short (issue 531: "DevOps
+ * Development - Overtime Weekend" and "… Holiday" read the same once cut).
+ * Asked on each hover, so a line that fits has none and its row's own tooltip
+ * ("Edit") still shows.
+ */
+export const fullTitle = <T extends HTMLElement>(node: T, text: string): T =>
+    hoverTip(node, () => ([node, ...node.querySelectorAll<HTMLElement>('.mt-head')].some((n) => n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth + 1) ? text : ''));
