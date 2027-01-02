@@ -352,9 +352,6 @@ function weekStrip(): HTMLElement {
     return strip;
 }
 
-/** "Last running timer", and from which day. */
-const lastTimerHeading = (l: LastTimer): string => `${t('popup_last_active')} · ${relativeDay(l.date, today(), chrome.i18n.getUILanguage())}`;
-
 const dayEntries = (): Entry[] => sheet.entries.filter((e) => e.date === selectedDate);
 
 /** Only an empty today offers the last timer. Once there are rows, each has its own ▶ and ■, and no row ever moves. */
@@ -373,12 +370,13 @@ function lastTimerCard(): HTMLElement | '' {
     resume.disabled = !takesTimeOn(projectById(l.project_id), l.date);
     start.disabled = !!cannotStart(l.project_id);
     return el('section', { class: 'last-timer' }, [
-        el('p', { class: 'last-timer-head', text: lastTimerHeading(l) }),
+        el('p', { class: 'last-timer-head' }, [el('span', { text: t('popup_last_active') }), el('span', { class: 'last-timer-day', text: relativeDay(l.date, today(), chrome.i18n.getUILanguage()) })]),
         el('div', { class: 'last-timer-work' }, [
             el('div', { class: 'entry-text' }, [
-                projectName(l.project_id, l.project),
+                projectName(l.project),
                 workLine(l),
                 aboutLine(l.client ?? projectById(l.project_id)?.client, cannotStart(l.project_id)),
+                statsLine(l.project_id),
             ]),
             l.minutes !== null ? el('span', { class: 'entry-time', text: formatMinutes(l.minutes) }) : '',
         ]),
@@ -542,11 +540,9 @@ function openProjectIcon(projectId: string): HTMLElement {
 const isEditable = (entry: Entry): boolean => !entry.locked && !sheet.weekLocked;
 const ticksWithTimer = (entry: Entry): boolean => !!state.running && (!!entry.timer_started_at || state.running.project_id === entry.project_id);
 
-/** `[CODE] Project`: two lines at most, then "…"; hovering a cut one shows it whole (issue 531). */
-function projectName(projectId: string, project: string | null, ...after: (Node | string)[]): HTMLElement {
-    const code = codeOf(projectId);
-    const name = el('span', { class: 'entry-name clamp-2' }, [code ? el('span', { class: 'entry-code', text: code }) : '', project ?? '']);
-    return el('span', { class: 'entry-project' }, [fullTitle(name, `${code ? `[${code}] ` : ''}${project ?? ''}`), ...after]);
+/** Two lines at most, then "…"; hovering a cut one shows it whole (issue 531). */
+function projectName(project: string | null, ...after: (Node | string)[]): HTMLElement {
+    return el('span', { class: 'entry-project' }, [fullTitle(el('span', { class: 'entry-name clamp-2', text: project ?? '' }), project ?? ''), ...after]);
 }
 
 /** `task — notes`. */
@@ -565,12 +561,21 @@ function aboutLine(client: string | null | undefined, ended: string): HTMLElemen
 }
 
 /**
- * What is not invoiced yet, in hours and money, and the budget used: a symbol and a number each, the
- * words in the tooltip. A line of its own, so a long client moves nothing.
+ * The project's code, then what is not invoiced yet, in hours and money, and the budget used: a symbol
+ * and a number each, the words in the tooltip. A line of its own, so a long client moves nothing.
+ * The last timer's card has no entry, and so only the code.
  */
-function statsLine(entry: Entry): HTMLElement | '' {
-    const stats = statsFor(entry);
-    if (!stats) return '';
+function statsLine(projectId: string, entry?: Entry): HTMLElement | '' {
+    const parts: HTMLElement[] = [];
+    const code = codeOf(projectId);
+    if (code) parts.push(fullTitle(el('span', { class: 'entry-code', text: code }), code));
+    const stats = entry && statsFor(entry);
+    if (entry && stats) parts.push(...totals(entry, stats));
+    // nothing to say: no empty line either
+    return parts.length ? el('span', { class: 'entry-about entry-stats' }, parts) : '';
+}
+
+function totals(entry: Entry, stats: ProjectStats): HTMLElement[] {
     const parts: HTMLElement[] = [];
     // the server leaves out what a person may not see
     const open = () => uninvoicedText(statsFor(entry) ?? stats, settings, chrome.i18n.getUILanguage());
@@ -586,20 +591,19 @@ function statsLine(entry: Entry): HTMLElement | '' {
         parts.push(uninvoiced);
     }
     if (settings.showBudgets && stats.budget_pct != null) {
-        const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 13), `${stats.budget_pct}%`]);
+        const budget = el('span', { class: `entry-stat budget ${budgetLevel(stats.budget_pct)}` }, [budgetPie(stats.budget_pct, 12), `${stats.budget_pct}%`]);
         parts.push(withTip(budget, `${t('entry_budget')}: ${stats.budget_pct}%`));
     }
-    // nothing left to say: no empty line either
-    return parts.length ? el('span', { class: 'entry-about entry-stats' }, parts) : '';
+    return parts;
 }
 
-/** What an entry is about: project, task and notes, then client, uninvoiced and budget. A click edits it. */
+/** What an entry is about: project, task and notes, client, then code, uninvoiced and budget. A click edits it. */
 function entryText(entry: Entry): HTMLElement {
     const editable = isEditable(entry);
     // "View project" as an open-in-browser icon at the end of the name (board
     // #445). It sits inside the clickable text, so it stops the click reaching
     // the edit sheet.
-    const name = projectName(entry.project_id, entry.project, entry.project_id ? openProjectIcon(entry.project_id) : '');
+    const name = projectName(entry.project, entry.project_id ? openProjectIcon(entry.project_id) : '');
     // agentic work: what the Claude Code hook measured on this timer
     let waiting: HTMLElement | '' = '';
     if (entry.agent_waiting || (entry.waiting_minutes ?? 0) > 0) {
@@ -611,7 +615,7 @@ function entryText(entry: Entry): HTMLElement {
         waiting,
         workLine(entry),
         aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : ''),
-        statsLine(entry),
+        statsLine(entry.project_id, entry),
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
     return text;
