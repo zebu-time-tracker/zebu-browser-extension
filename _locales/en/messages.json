@@ -486,7 +486,7 @@
         }
     },
     "entry_view_project": {
-        "message": "View project"
+        "message": "View project on web"
     },
     "entry_uninvoiced": {
         "message": "Uninvoiced"

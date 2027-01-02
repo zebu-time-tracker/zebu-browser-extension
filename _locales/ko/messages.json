@@ -486,7 +486,7 @@
         }
     },
     "entry_view_project": {
-        "message": "프로젝트 보기"
+        "message": "웹에서 프로젝트 보기"
     },
     "entry_uninvoiced": {
         "message": "미청구"

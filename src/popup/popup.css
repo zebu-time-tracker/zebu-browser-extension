@@ -75,6 +75,7 @@ body {
     color: var(--text);
 }
 body {
+    text-wrap: pretty; /* no word alone on a last line; for names, widow.ts */
     width: 475px;
     font-family: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     font-size: 13px;
@@ -432,7 +433,7 @@ textarea:focus {
     min-height: 200px;
     max-height: 360px;
     overflow-y: auto;
-    padding: 0 0 8px;
+    overscroll-behavior: none; /* the last row is the end: no bounce past it */
     /* no scroll bar: a Mac with a mouse keeps a strip free for one, and rows stopped short of the edge */
     scrollbar-width: none;
 }
@@ -442,7 +443,6 @@ textarea:focus {
 /* the last timer's card is all there is to say */
 .entries.compact {
     min-height: 0;
-    padding: 0;
 }
 .empty {
     min-height: 192px;
@@ -462,6 +462,9 @@ textarea:focus {
     padding: 12px 14px;
     border-bottom: 0.5px solid var(--rule); /* a hairline; a whole pixel where the screen has no half */
 }
+.entry:last-child {
+    border-bottom: 0; /* the footer's own line is under it */
+}
 .entry.running {
     background: var(--running);
 }
@@ -476,6 +479,7 @@ textarea:focus {
     }
 }
 .entry-text {
+    position: relative;
     flex: 1;
     min-width: 0;
     display: flex;
@@ -485,7 +489,8 @@ textarea:focus {
 .entry-text.editable {
     cursor: pointer;
 }
-.entry-text.editable:hover .entry-project {
+/* only what is pointed at: that is the field a click starts in */
+.entry-text.editable .entry-field:hover {
     text-decoration: underline;
 }
 .entry-client {
@@ -496,24 +501,25 @@ textarea:focus {
 /* Three styles make a row: the name, the work in the same ink, and the muted
    lines. Any more and the list reads as noise. */
 .entry-project {
-    display: flex;
-    align-items: baseline;
     min-width: 0;
     font-size: 17px;
     line-height: 22px;
     font-weight: 600;
 }
-.entry-name {
-    flex: 0 1 auto;
-    min-width: 0;
-}
 .entry-code {
     flex: 0 1 auto;
+    display: flex;
     min-width: 0;
+    max-width: 130px; /* a long one loses its middle, and is whole on hover */
     padding: 0 5px;
     border: 1px solid color-mix(in srgb, var(--muted) 75%, transparent);
     border-radius: 4px;
     line-height: 14px; /* in the row's own size, its capitals are in the middle of the box */
+    overflow: hidden;
+    white-space: pre;
+}
+.mt-head {
+    min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
 }
@@ -580,36 +586,40 @@ textarea:focus {
     color: var(--text);
     font-size: 11px;
     line-height: 1.3;
-    white-space: nowrap;
+    /* one line, unless the popup is narrower than a long name */
+    box-sizing: border-box;
+    width: max-content;
+    max-width: calc(100vw - 12px);
+    overflow-wrap: anywhere;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
     pointer-events: none;
 }
-/* "open in browser" at the end of the project name (board #445) */
+/* "open in browser", after the first line of the name (board #445) */
 .entry-open {
-    display: inline-flex;
-    align-items: center;
-    flex: none;
-    /* set on the baseline, a drawing stands on its bottom edge: down to the middle of the capitals */
-    position: relative;
-    top: 1px;
-    margin-left: 4px;
-    padding: 1px;
+    position: absolute;
+    top: 2.5px; /* its middle is that of the line's capitals */
+    margin-left: 2px;
+    display: flex;
+    padding: 3px;
     color: var(--muted);
-    border-radius: 3px;
+    border-radius: 4px;
     opacity: 0; /* until the row is pointed at: at rest a row is only its words */
 }
-.entry-text:hover .entry-open {
+.entry:hover .entry-open {
     opacity: 0.7;
 }
-.entry-text.editable:has(.entry-open:hover) .entry-project {
-    text-decoration: none;
-}
-.entry-text .entry-open:hover,
-.entry-text .entry-open:focus-visible {
+.entry .entry-open:hover,
+.entry .entry-open:focus-visible {
     color: var(--accent);
     opacity: 1;
 }
+/* even digits: times line up between rows, and a running one keeps its width */
+.entry-time,
+.running-elsewhere-time {
+    font-variant-numeric: tabular-nums;
+}
 .entry-time {
+    margin-left: 14px; /* with the row's gap: clear of the longest line beside it */
     display: block;
     flex: none;
     font-size: 17px; /* the project name's: the two things read first */
@@ -859,13 +869,12 @@ textarea:focus {
     border-radius: 50%;
     background: var(--accent);
     flex-shrink: 0;
-    animation: pulse-dot 1s ease-in-out infinite;
+    animation: pulse-dot 2s ease-in-out infinite;
 }
 .running-elsewhere-time {
     font-weight: 700;
     color: var(--accent);
     white-space: nowrap;
-    animation: pulse-dot 1s ease-in-out infinite;
 }
 .running-elsewhere-text {
     flex: 1;
@@ -1072,7 +1081,7 @@ textarea:focus {
     border-radius: 50%;
     background: var(--accent);
     flex: none;
-    animation: pulse-dot 1s ease-in-out infinite;
+    animation: pulse-dot 2s ease-in-out infinite;
 }
 .sheet-notes {
     resize: none;
@@ -1751,6 +1760,7 @@ textarea:focus {
     margin-top: 22px;
 }
 .mini-chart span {
+    position: relative;
     flex: 1;
     height: 100%;
     display: flex;
@@ -1761,6 +1771,30 @@ textarea:focus {
     width: 100%;
     background: var(--border);
     border-radius: 2px 2px 0 0;
+}
+/* drawn over the bar, edged in the popup's colour so it reads across one */
+.mini-chart span b {
+    position: absolute;
+    left: -0.5px;
+    right: -0.5px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--muted);
+    box-shadow: 0 0 0 1px var(--bg);
+    transform: translateY(50%);
+}
+.last-year {
+    margin-left: 10px;
+    white-space: nowrap;
+}
+.last-year b {
+    display: inline-block;
+    width: 10px;
+    height: 2px;
+    margin-right: 4px;
+    border-radius: 1px;
+    background: currentColor;
+    vertical-align: 0.3em;
 }
 .mini-chart span.today i {
     background: var(--accent);
@@ -1774,14 +1808,14 @@ textarea:focus {
 }
 .chart-tip {
     position: absolute;
-    top: -26px;
+    bottom: calc(100% + 4px);
     transform: translateX(-50%);
     background: var(--bg-input);
     border: 1px solid var(--border);
     border-radius: 6px;
     padding: 2px 8px;
     font-size: 10px;
-    white-space: nowrap;
+    white-space: pre;
     pointer-events: none;
     z-index: 5;
 }

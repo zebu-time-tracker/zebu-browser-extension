@@ -47,18 +47,3 @@ export const budgetPie = (pct: number, size: number): SVGSVGElement => {
     return svg('icon', size, `${rest}<path d="${d}" stroke-dasharray="${dash}" ${line}/>`, 16);
 };
 export const icon = (name: keyof typeof ICONS, size: number): SVGSVGElement => svg('icon', size, ICONS[name], 16);
-
-/**
- * The full text as a tooltip, but only while the line is cut short (issue 531:
- * "DevOps Development - Overtime Weekend" and "… Holiday" read the same once
- * cut). Asked on each hover, so a line that fits has no title and its row's
- * own tooltip ("Edit") still shows.
- */
-export const fullTitle = <T extends HTMLElement>(node: T, text: string): T => {
-    node.addEventListener('mouseenter', () => {
-        const cut = node.scrollHeight > node.clientHeight + 1 || node.scrollWidth > node.clientWidth + 1;
-        if (text && cut) node.title = text;
-        else node.removeAttribute('title');
-    });
-    return node;
-};

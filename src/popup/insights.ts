@@ -45,17 +45,26 @@ export function insightsPanel(deps: InsightsDeps): Insights {
             const d = new Date(year, new Date().getMonth(), h.i + 1);
             return `${d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })}: ${formatMinutes(h.m)}`;
         }
-        return `${new Date(year, h.i, 1).toLocaleDateString(undefined, { month: 'long' })}: ${formatMinutes(h.m)}`;
+        const month = (y: number) => new Date(y, h.i, 1).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+        const shown = `${month(year)}: ${formatMinutes(h.m)}`;
+        const before = summary?.last_year_by_month?.[h.i];
+        return before === undefined ? shown : `${shown}\n${month(year - 1)}: ${formatMinutes(before)}`;
     };
 
-    const chart = (kind: 'day' | 'month', values: number[], current: number) => {
-        const max = Math.max(...values, 60);
+    const chart = (kind: 'day' | 'month', values: number[], current: number, before: number[] = []) => {
+        const max = Math.max(...values, ...before, 60);
         const wrap = el('div', { class: 'mini-chart' });
         const tip = el('div', { class: 'chart-tip' });
         tip.hidden = true;
         values.forEach((m, i) => {
             const bar = el('span', { class: i === current ? 'today' : '' }, [el('i')]);
             (bar.firstChild as HTMLElement).style.height = `${Math.max(4, (m / max) * 100)}%`;
+            // last year as a line at its level, as on the web dashboard
+            if (i < before.length) {
+                const line = el('b');
+                line.style.bottom = `${(before[i] / max) * 100}%`;
+                bar.append(line);
+            }
             bar.addEventListener('mouseenter', () => {
                 hover = { kind, i, m };
                 wrap.querySelectorAll('span.hovered').forEach((s) => s.classList.remove('hovered'));
@@ -99,8 +108,11 @@ export function insightsPanel(deps: InsightsDeps): Insights {
             ]),
             chart('day', s.month_by_day ?? [], now.getDate() - 1),
             el('p', { class: 'muted chart-caption', text: t('summary_hours_per_day', now.toLocaleDateString(undefined, { month: 'long' })) }),
-            chart('month', s.year_by_month ?? [], now.getMonth()),
-            el('p', { class: 'muted chart-caption', text: t('summary_hours_per_month', String(now.getFullYear())) }),
+            chart('month', s.year_by_month ?? [], now.getMonth(), s.last_year_by_month),
+            el('p', { class: 'muted chart-caption' }, [
+                t('summary_hours_per_month', String(now.getFullYear())),
+                s.last_year_by_month ? el('span', { class: 'last-year' }, [el('b'), String(now.getFullYear() - 1)]) : '',
+            ]),
         );
     };
 

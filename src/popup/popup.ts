@@ -26,11 +26,12 @@ import { DEFAULT_SETTINGS, type Entry, type Issue, type Mappings, type ProjectSt
 import { weekDays } from '../week';
 import { DEFAULT_DOMAIN, isWorkspaceName, workspaceName } from '../workspace';
 import { calendarPanel, type Calendar } from './calendar';
-import { budgetPie, el, fullTitle, icon, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
+import { budgetPie, el, icon, ICON_CHART, ICON_GEAR, ICON_PENCIL, svg } from './dom';
 import { insightsPanel, type Insights } from './insights';
 import { endedLabel } from './ended';
 import { projectPicker, taskPicker } from './picker';
-import { hideTip, setTip, withTip } from './tip';
+import { noWidow, noWidowWork } from '../widow';
+import { fullTitle, hideTip, hoverTip, setTip, withTip } from './tip';
 
 const app = document.getElementById('app')!;
 const isWindow = new URLSearchParams(location.search).has('window');
@@ -70,7 +71,9 @@ let connecting: Connecting | null = null;
 let formOpen = false;
 let editing: Entry | null = null;
 // the row's time was clicked: the sheet opens with the duration selected (board #520)
-let focusDuration = false;
+/** What was clicked on a row, so the sheet opens ready to change it. */
+type EntryField = 'project' | 'task' | 'notes' | 'duration';
+let focusField: EntryField | null = null;
 let presetsOpen = false;
 let settingsOpen = false;
 let settingsTab: 'settings' | 'shortcuts' = 'settings';
@@ -239,10 +242,10 @@ const stopTimer = (busy?: HTMLButtonElement) => void act(() => call({ type: 'tim
 const resumeEntry = (entry: Entry, busy?: HTMLButtonElement) =>
     void act(() => call<State>({ type: 'timer:resume', entryId: entry.id, projectId: entry.project_id }).then(() => showEntry(entry)), undefined, busy);
 
-const openForm = (entry: Entry | null, focus?: 'duration') => {
+const openForm = (entry: Entry | null, field?: EntryField) => {
     if (entry && (entry.locked || sheet.weekLocked)) return;
     editing = entry;
-    focusDuration = focus === 'duration';
+    focusField = field ?? null;
     formOpen = true;
     presetsOpen = false;
     settingsOpen = false;
@@ -504,8 +507,8 @@ function runningElsewhere(): HTMLElement | '' {
         el('span', { class: 're-divider' }),
         el('span', { class: 're-entry' }, [
             el('span', { class: 're-text' }, [
-                fullTitle(el('span', { class: 're-project clamp-2', text: r.project ?? '' }), r.project ?? ''),
-                fullTitle(el('span', { class: 're-sub clamp-2', text: [r.task, r.notes].filter(Boolean).join(' - ') || ' ' }), [r.task, r.notes].filter(Boolean).join(' - ')),
+                fullTitle(el('span', { class: 're-project clamp-2', text: noWidow(r.project ?? '') }), r.project ?? ''),
+                fullTitle(el('span', { class: 're-sub clamp-2', text: noWidow([r.task, r.notes].filter(Boolean).join(' - ')) || ' ' }), [r.task, r.notes].filter(Boolean).join(' - ')),
             ]),
             time,
         ]),
@@ -517,7 +520,7 @@ function runningElsewhere(): HTMLElement | '' {
 /** A small open-in-browser link to the project in the workspace. */
 function openProjectIcon(projectId: string): HTMLElement {
     const href = `${workspace()}/projects/${projectId}`;
-    const link = el('a', { class: 'entry-open', href, target: '_blank', rel: 'noopener', title: t('entry_view_project'), 'aria-label': t('entry_view_project') });
+    const link = el('a', { class: 'entry-open', href, target: '_blank', rel: 'noopener', 'aria-label': t('entry_view_project') });
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 16 16');
@@ -529,6 +532,7 @@ function openProjectIcon(projectId: string): HTMLElement {
     for (const [k, v] of [['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', '1.5'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) path.setAttribute(k, v);
     svg.append(path);
     link.append(svg);
+    hoverTip(link, () => t('entry_view_project'));
     link.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
@@ -540,24 +544,51 @@ function openProjectIcon(projectId: string): HTMLElement {
 const isEditable = (entry: Entry): boolean => !entry.locked && !sheet.weekLocked;
 const ticksWithTimer = (entry: Entry): boolean => !!state.running && (!!entry.timer_started_at || state.running.project_id === entry.project_id);
 
+/** Part of a row's text that a click edits; only it is underlined when pointed at. */
+function fieldText(text: string, edit?: () => void, cls = ''): HTMLElement {
+    const part = el('span', { class: `entry-field${cls}`, text });
+    if (edit)
+        part.addEventListener('click', (e) => {
+            e.stopPropagation();
+            edit();
+        });
+    return part;
+}
+type Edit = (field: EntryField) => void;
+const fieldEdit = (edit: Edit | undefined, field: EntryField) => edit && (() => edit(field));
+
 /** Two lines at most, then "…"; hovering a cut one shows it whole (issue 531). */
-function projectName(project: string | null, ...after: (Node | string)[]): HTMLElement {
-    return el('span', { class: 'entry-project' }, [fullTitle(el('span', { class: 'entry-name clamp-2', text: project ?? '' }), project ?? ''), ...after]);
+function projectName(project: string | null, edit?: Edit): HTMLElement {
+    return fullTitle(el('span', { class: 'entry-project clamp-2' }, [fieldText(noWidow(project ?? ''), fieldEdit(edit, 'project'))]), project ?? '');
 }
 
-/** `task — notes`. */
-function workLine(work: Pick<Entry, 'task' | 'notes'>): HTMLElement | '' {
-    const text = [work.task, work.notes].filter(Boolean).join(' - ');
-    return text ? fullTitle(el('span', { class: 'entry-sub clamp-2', text }), text) : '';
+/** `task - notes`: wraps as one text, is clicked as two. */
+function workLine({ task, notes }: Pick<Entry, 'task' | 'notes'>, edit?: Edit): HTMLElement | '' {
+    if (!task && !notes) return '';
+    const work = noWidowWork(task, notes);
+    const line = el('span', { class: 'entry-sub clamp-2' }, [
+        task ? fieldText(work.task, fieldEdit(edit, 'task')) : '',
+        work.dash,
+        notes ? fieldText(work.notes, fieldEdit(edit, 'notes')) : '',
+    ]);
+    return fullTitle(line, [task, notes].filter(Boolean).join(' - '));
 }
 
 /** One quiet line for what is about the project rather than the work: the client, which alone gives way when it is long, then the rest. */
-function aboutLine(client: string | null | undefined, ended: string): HTMLElement | '' {
+function aboutLine(client: string | null | undefined, ended: string, edit?: Edit): HTMLElement | '' {
     if (!client && !ended) return '';
     return el('span', { class: 'entry-about' }, [
-        client ? fullTitle(el('span', { class: 'entry-client', text: client }), client) : '',
+        client ? fullTitle(fieldText(client, fieldEdit(edit, 'project'), ' entry-client'), client) : '',
         ended ? el('span', { class: 'entry-stat', text: ended }) : '',
     ]);
+}
+
+/** A long code loses its middle, not its end: codes that share a start differ there. Whole on hover. */
+function codeBadge(code: string): HTMLElement {
+    const chars = Array.from(code);
+    const TAIL = 9;
+    const parts = chars.length > TAIL + 4 ? [el('span', { class: 'mt-head', text: chars.slice(0, -TAIL).join('') }), el('span', { text: chars.slice(-TAIL).join('') })] : [code];
+    return fullTitle(el('span', { class: 'entry-code' }, parts), code);
 }
 
 /**
@@ -568,7 +599,7 @@ function aboutLine(client: string | null | undefined, ended: string): HTMLElemen
 function statsLine(projectId: string, entry?: Entry): HTMLElement | '' {
     const parts: HTMLElement[] = [];
     const code = codeOf(projectId);
-    if (code) parts.push(fullTitle(el('span', { class: 'entry-code', text: code }), code));
+    if (code) parts.push(codeBadge(code));
     const stats = entry && statsFor(entry);
     if (entry && stats) parts.push(...totals(entry, stats));
     // nothing to say: no empty line either
@@ -600,10 +631,7 @@ function totals(entry: Entry, stats: ProjectStats): HTMLElement[] {
 /** What an entry is about: project, task and notes, client, then code, uninvoiced and budget. A click edits it. */
 function entryText(entry: Entry): HTMLElement {
     const editable = isEditable(entry);
-    // "View project" as an open-in-browser icon at the end of the name (board
-    // #445). It sits inside the clickable text, so it stops the click reaching
-    // the edit sheet.
-    const name = projectName(entry.project, entry.project_id ? openProjectIcon(entry.project_id) : '');
+    const edit: Edit | undefined = editable ? (field) => openForm(entry, field) : undefined;
     // agentic work: what the Claude Code hook measured on this timer
     let waiting: HTMLElement | '' = '';
     if (entry.agent_waiting || (entry.waiting_minutes ?? 0) > 0) {
@@ -611,10 +639,11 @@ function entryText(entry: Entry): HTMLElement {
         waiting = el('span', { class: `entry-waiting${entry.agent_waiting ? ' live' : ''}`, text: label });
     }
     const text = el('div', { class: `entry-text${editable ? ' editable' : ''}`, ...(editable ? { title: t('popup_edit_entry') } : {}) }, [
-        name,
+        projectName(entry.project, edit),
+        entry.project_id ? openProjectIcon(entry.project_id) : '',
         waiting,
-        workLine(entry),
-        aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : ''),
+        workLine(entry, edit),
+        aboutLine(projectById(entry.project_id)?.client, editable && !entry.timer_started_at ? cannotStart(entry.project_id) : '', edit),
         statsLine(entry.project_id, entry),
     ]);
     if (editable) text.addEventListener('click', () => openForm(entry));
@@ -661,6 +690,16 @@ function entryRow(entry: Entry): HTMLElement {
     if (asking) children.push(idleAsk());
 
     const row = el('div', { class: `entry${running ? ' running' : ''}${asking ? ' asking' : ''}`, 'data-entry': entry.id }, children);
+    // The link stands right after the first line of the name, however the rest
+    // of it wraps; only the laid-out text says where that is.
+    const placeLink = () => {
+        const firstLine = row.querySelector('.entry-project .entry-field')?.getClientRects()[0];
+        const link = row.querySelector<HTMLElement>('.entry-open');
+        if (firstLine && link) link.style.left = `${firstLine.right - link.parentElement!.getBoundingClientRect().left}px`;
+    };
+    row.addEventListener('mouseenter', placeLink);
+    row.addEventListener('focusin', placeLink);
+    requestAnimationFrame(placeLink); // a redrawn row can be under the pointer already
     markFlash(row, entry);
     return row;
 }
@@ -965,11 +1004,16 @@ function entrySheet(): HTMLElement {
     });
     queueMicrotask(() => {
         autosize();
-        const wantDuration = focusDuration;
-        focusDuration = false;
+        const field = focusField;
+        focusField = null;
         // Land in the project search, so a new timer is "＋, type, Enter"; a
         // suggested project is already the answer, so leave it and land on the notes.
-        if (wantDuration) duration.select();
+        if (field === 'duration') {
+            duration.focus(); // Safari's select() does not bring the cursor along
+            duration.select();
+        } else if (field === 'project') picker.open();
+        else if (field === 'task') tasksField.open();
+        else if (field === 'notes') notes.focus();
         // not over the reason a shortcut started nothing: the open list would cover it
         else if (error.textContent) return;
         else if (!projectId) picker.open();
